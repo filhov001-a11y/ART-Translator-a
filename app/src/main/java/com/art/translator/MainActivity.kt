@@ -100,6 +100,14 @@ private fun ArtTranslatorApp() {
     }
     val captureLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == android.app.Activity.RESULT_OK && result.data != null) {
+            if (!Settings.canDrawOverlays(context)) {
+                android.widget.Toast.makeText(
+                    context,
+                    "A permissão de sobreposição é necessária para mostrar a tradução sobre o mangá. Ative-a e tente novamente.",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+                return@rememberLauncherForActivityResult
+            }
             context.getSharedPreferences(ScreenCaptureService.PREFERENCES_NAME, android.content.Context.MODE_PRIVATE)
                 .edit().putString(ScreenCaptureService.PREFERENCE_LANGUAGE, when (language) {
                     SourceLanguage.KOREAN -> "ko"
@@ -204,9 +212,18 @@ private fun ArtTranslatorApp() {
                             Text("Desativar botão flutuante")
                         }
                         OutlinedButton(onClick = {
-                            val manager = context.getSystemService(android.content.Context.MEDIA_PROJECTION_SERVICE) as android.media.projection.MediaProjectionManager
-                            captureLauncher.launch(manager.createScreenCaptureIntent())
-                            status = "Confirme na janela do Android para permitir a captura da tela."
+                            if (!Settings.canDrawOverlays(context)) {
+                                val permissionIntent = Intent(
+                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    Uri.parse("package:${context.packageName}")
+                                )
+                                context.startActivity(permissionIntent)
+                                status = "Ative a permissão de sobreposição e depois toque novamente em Autorizar captura."
+                            } else {
+                                val manager = context.getSystemService(android.content.Context.MEDIA_PROJECTION_SERVICE) as android.media.projection.MediaProjectionManager
+                                captureLauncher.launch(manager.createScreenCaptureIntent())
+                                status = "Confirme na janela do Android para permitir a captura da tela."
+                            }
                         }, modifier = Modifier.fillMaxWidth()) {
                             Text("Autorizar captura da tela")
                         }
@@ -307,7 +324,7 @@ private fun ArtTranslatorApp() {
                 if (translatedText.isNotBlank()) ResultCard("TRADUÇÃO EM PORTUGUÊS", translatedText)
 
                 Spacer(Modifier.height(10.dp))
-                Text("A tradução aparece abaixo da imagem. Esta versão ainda não substitui o texto dentro dos balões.",
+                Text("Na galeria, a tradução aparece abaixo da imagem. No modo flutuante, o texto reconhecido é coberto por uma camada traduzida sobre a tela.",
                     color = Color(0xFF8F8A9F), style = MaterialTheme.typography.bodySmall)
             }
         }
