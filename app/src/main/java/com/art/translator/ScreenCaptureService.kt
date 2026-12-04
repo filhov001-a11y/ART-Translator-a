@@ -29,6 +29,7 @@ import com.google.mlkit.vision.text.TextRecognizer
 import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
 import com.google.mlkit.vision.text.japanese.JapaneseTextRecognizerOptions
 import com.google.mlkit.vision.text.korean.KoreanTextRecognizerOptions
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -174,6 +175,7 @@ class ScreenCaptureService : Service() {
     private fun createRecognizer(language: String): TextRecognizer = when (language) {
         LANG_KOREAN -> TextRecognition.getClient(KoreanTextRecognizerOptions.Builder().build())
         LANG_CHINESE -> TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())
+        LANG_ENGLISH -> TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         else -> TextRecognition.getClient(JapaneseTextRecognizerOptions.Builder().build())
     }
 
@@ -198,6 +200,7 @@ class ScreenCaptureService : Service() {
     private fun translateCode(language: String): String = when (language) {
         LANG_KOREAN -> TranslateLanguage.KOREAN
         LANG_CHINESE -> TranslateLanguage.CHINESE
+        LANG_ENGLISH -> TranslateLanguage.ENGLISH
         else -> TranslateLanguage.JAPANESE
     }
 
@@ -335,6 +338,7 @@ class ScreenCaptureService : Service() {
         const val LANG_JAPANESE = "ja"
         const val LANG_KOREAN = "ko"
         const val LANG_CHINESE = "zh"
+        const val LANG_ENGLISH = "en"
         private const val NOTIFICATION_ID = 7311
         private const val MIN_FRAME_INTERVAL_MS = 900L
     }
