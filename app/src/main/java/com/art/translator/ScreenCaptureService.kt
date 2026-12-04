@@ -236,18 +236,22 @@ class ScreenCaptureService : Service() {
      */
     private fun sampleBackgroundColor(bitmap: Bitmap, rect: Rect): Int {
         val offset = 4
-        val centerX = rect.centerX().coerceIn(0, bitmap.width - 1)
-        val centerY = rect.centerY().coerceIn(0, bitmap.height - 1)
-        val candidates = listOf(
-            rect.left - offset to rect.top - offset,
-            centerX to rect.top - offset,
-            rect.right + offset to rect.top - offset,
-            rect.left - offset to centerY,
-            rect.right + offset to centerY,
-            rect.left - offset to rect.bottom + offset,
-            centerX to rect.bottom + offset,
-            rect.right + offset to rect.bottom + offset
-        ).mapNotNull { (x, y) ->
+        val left = rect.left.coerceIn(0, bitmap.width - 1)
+        val right = rect.right.coerceIn(0, bitmap.width - 1)
+        val top = rect.top.coerceIn(0, bitmap.height - 1)
+        val bottom = rect.bottom.coerceIn(0, bitmap.height - 1)
+        val samples = 6
+        val points = ArrayList<Pair<Int, Int>>(samples * 4)
+        for (step in 0 until samples) {
+            val fraction = step.toFloat() / (samples - 1)
+            val x = (left + (right - left) * fraction).toInt()
+            val y = (top + (bottom - top) * fraction).toInt()
+            points += x to (top - offset)
+            points += x to (bottom + offset)
+            points += (left - offset) to y
+            points += (right + offset) to y
+        }
+        val candidates = points.distinct().mapNotNull { (x, y) ->
             if (x in 0 until bitmap.width && y in 0 until bitmap.height) bitmap.getPixel(x, y) else null
         }
         if (candidates.isEmpty()) return android.graphics.Color.WHITE
