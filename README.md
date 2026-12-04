@@ -1,4 +1,4 @@
-# ART Translator
+# ART gyy
 
 Aplicativo Android para extrair texto de imagens de mangá e traduzi-lo para português.
 
