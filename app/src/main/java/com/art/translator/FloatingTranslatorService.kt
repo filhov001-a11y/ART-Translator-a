@@ -37,10 +37,11 @@ class FloatingTranslatorService : Service() {
             if (intent?.action != ScreenCaptureService.ACTION_TRANSLATION) return
             val texts = intent.getStringArrayListExtra(ScreenCaptureService.EXTRA_TRANSLATED_BLOCKS) ?: return
             val bounds = readBounds(intent) ?: return
+            val colors = intent.getIntegerArrayListExtra(ScreenCaptureService.EXTRA_BLOCK_COLORS) ?: return
             val frameWidth = intent.getIntExtra(ScreenCaptureService.EXTRA_FRAME_WIDTH, 0)
             val frameHeight = intent.getIntExtra(ScreenCaptureService.EXTRA_FRAME_HEIGHT, 0)
             if (frameWidth <= 0 || frameHeight <= 0) return
-            showTranslations(texts, bounds, frameWidth, frameHeight)
+            showTranslations(texts, bounds, colors, frameWidth, frameHeight)
         }
     }
 
@@ -182,7 +183,13 @@ class FloatingTranslatorService : Service() {
      * Desenha caixas claras sobre as regiões OCR e texto traduzido por cima.
      * É uma primeira composição geométrica: não reconstrói texturas/desenhos do fundo.
      */
-    private fun showTranslations(texts: ArrayList<String>, bounds: ArrayList<Rect>, frameWidth: Int, frameHeight: Int) {
+    private fun showTranslations(
+        texts: ArrayList<String>,
+        bounds: ArrayList<Rect>,
+        colors: ArrayList<Int>,
+        frameWidth: Int,
+        frameHeight: Int
+    ) {
         clearTranslations()
         val metrics = resources.displayMetrics
         val scaleX = metrics.widthPixels.toFloat() / frameWidth.toFloat()
@@ -192,19 +199,29 @@ class FloatingTranslatorService : Service() {
             if (id > 0) resources.getDimensionPixelSize(id) else 0
         }.getOrDefault(0)
 
-        texts.zip(bounds).take(MAX_OVERLAYS).forEach { (translated, sourceRect) ->
-            val left = (sourceRect.left * scaleX).toInt().coerceAtLeast(0)
-            val top = (sourceRect.top * scaleY - statusBarHeight).toInt().coerceAtLeast(0)
-            val width = (sourceRect.width() * scaleX).toInt().coerceIn(MIN_TEXT_WIDTH, metrics.widthPixels)
-            val height = (sourceRect.height() * scaleY).toInt().coerceIn(MIN_TEXT_HEIGHT, metrics.heightPixels)
+        val count = minOf(texts.size, bounds.size, colors.size, MAX_OVERLAYS)
+        for (index in 0 until count) {
+            val translated = texts[index]
+            val sourceRect = bounds[index]
+            val baseWidth = (sourceRect.width() * scaleX).toInt().coerceAtLeast(MIN_TEXT_WIDTH)
+            val baseHeight = (sourceRect.height() * scaleY).toInt().coerceAtLeast(MIN_TEXT_HEIGHT)
+            val width = (baseWidth * 1.25f).toInt().coerceIn(MIN_TEXT_WIDTH, (metrics.widthPixels * 0.92f).toInt())
+            val height = (baseHeight * 1.35f).toInt().coerceIn(MIN_TEXT_HEIGHT, metrics.heightPixels)
+            val left = ((sourceRect.left * scaleX) - (width - baseWidth) / 2f).toInt().coerceIn(
+                0, (metrics.widthPixels - width).coerceAtLeast(0)
+            )
+            val top = ((sourceRect.top * scaleY - statusBarHeight) - (height - baseHeight) / 2f).toInt().coerceIn(
+                0, (metrics.heightPixels - height).coerceAtLeast(0)
+            )
             val view = TextView(this).apply {
                 text = translated
                 textSize = 13f
                 setTextColor(0xFF171717.toInt())
                 gravity = Gravity.CENTER
                 setPadding(4, 2, 4, 2)
-                setBackgroundColor(0xF5FFFFFF.toInt())
+                setBackgroundColor(colors[index])
                 maxLines = 5
+                setAutoSizeTextTypeUniformWithConfiguration(9, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
                 elevation = 20f
             }
             val params = WindowManager.LayoutParams(
