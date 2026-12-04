@@ -36,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
@@ -174,20 +175,40 @@ private fun ArtTranslatorApp() {
         secondary = Color(0xFF8E70D8),
         background = Color(0xFF101018),
         surface = Color(0xFF1B1A27)
+    ), shapes = Shapes(
+        small = RoundedCornerShape(18.dp),
+        medium = RoundedCornerShape(24.dp),
+        large = RoundedCornerShape(30.dp)
     )) {
-        Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF101018)) {
+        Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF0D0B16)) {
             Column(
-                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 22.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Text("ART Translator", style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold, color = Color(0xFFD8CCFF))
-                Text("Leitor de texto de mangás • tradução para português",
-                    color = Color(0xFFB8B4C8), style = MaterialTheme.typography.bodyMedium)
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(30.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF211A36))
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("ART TRANSLATOR", style = MaterialTheme.typography.labelLarge,
+                            color = Color(0xFFBBA8FF), fontWeight = FontWeight.Bold)
+                        Text("Leia sem barreiras.", style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold, color = Color(0xFFF5F0FF))
+                        Text("Traduza mangás e textos na tela para português.",
+                            color = Color(0xFFC8C0D8), style = MaterialTheme.typography.bodyMedium)
+                        Text("Japonês  •  Coreano  •  Chinês  •  Inglês",
+                            color = Color(0xFF9F8BCF), style = MaterialTheme.typography.labelMedium)
+                    }
+                }
 
-                OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color(0xFF1B1A27))) {
+                OutlinedCard(
+                    shape = RoundedCornerShape(26.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF39304F)),
+                    colors = CardDefaults.outlinedCardColors(containerColor = Color(0xFF191624))
+                ) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("BOTÃO FLUTUANTE", color = Color(0xFFB69CFF), fontWeight = FontWeight.Bold)
+                        Text("TRADUÇÃO SOBRE OUTROS APPS", color = Color(0xFFBBA8FF), fontWeight = FontWeight.Bold)
                         Text("Ative para abrir o menu do ART Translator sobre o leitor de mangás.",
                             color = Color(0xFFB8B4C8), style = MaterialTheme.typography.bodySmall)
                         Button(onClick = {
@@ -238,7 +259,7 @@ private fun ArtTranslatorApp() {
 
                 OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color(0xFF1B1A27))) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("IDIOMA ORIGINAL", color = Color(0xFFB69CFF), fontWeight = FontWeight.Bold)
+                        Text("IDIOMA DO CONTEÚDO", color = Color(0xFFBBA8FF), fontWeight = FontWeight.Bold)
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             SourceLanguage.entries.forEach { option ->
                                 if (language == option) {
@@ -318,7 +339,23 @@ private fun ArtTranslatorApp() {
                     Text(if (busy) "  Processando..." else "  Extrair e traduzir")
                 }
 
-                Text(status, color = Color(0xFFC7BDE5), style = MaterialTheme.typography.bodySmall)
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF211A36))
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(15.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(14.dp),
+                            strokeWidth = 2.dp,
+                            color = Color(0xFFBBA8FF)
+                        )
+                        Text(status, color = Color(0xFFE2D9FA), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
 
                 if (originalText.isNotBlank()) ResultCard("TEXTO ORIGINAL", originalText)
                 if (translatedText.isNotBlank()) ResultCard("TRADUÇÃO EM PORTUGUÊS", translatedText)
