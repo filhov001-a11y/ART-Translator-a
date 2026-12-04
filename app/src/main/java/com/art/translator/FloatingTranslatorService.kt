@@ -192,7 +192,7 @@ class FloatingTranslatorService : Service() {
             languageIndex = (languageIndex + 1) % languages.size
             getSharedPreferences(ScreenCaptureService.PREFERENCES_NAME, MODE_PRIVATE).edit()
                 .putString(ScreenCaptureService.PREFERENCE_LANGUAGE, languageCodes[languageIndex]).apply()
-            Toast.makeText(this, "Idioma definido: ${languages[languageIndex]}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Idioma salvo para a próxima captura: ${languages[languageIndex]}", Toast.LENGTH_SHORT).show()
             removeMenu()
             toggleMenu()
         })
