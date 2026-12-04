@@ -105,8 +105,10 @@ class ScreenCaptureService : Service() {
                     val activeTranslator = translator ?: return@launch
                     val blocks = recognized?.textBlocks.orEmpty()
                     val signature = blocks.joinToString("|") { "${it.text.trim()}@${it.boundingBox}" }
-                    if (blocks.isNotEmpty() && signature != lastTextSignature) {
-                        lastTextSignature = signature
+                    if (blocks.isEmpty()) {
+                        if (lastTextSignature.isNotEmpty()) sendClearTranslations()
+                        lastTextSignature = ""
+                    } else if (signature != lastTextSignature) {
                         activeTranslator.downloadModelIfNeeded(DownloadConditions.Builder().build()).await()
                         val translatedLines = ArrayList<String>()
                         val bounds = ArrayList<Rect>()
@@ -125,6 +127,7 @@ class ScreenCaptureService : Service() {
                             }
                         }
                         if (!destroyed && translatedLines.isNotEmpty()) {
+                            lastTextSignature = signature
                             sendBroadcast(Intent(ACTION_TRANSLATION).setPackage(packageName).apply {
                                 putStringArrayListExtra(EXTRA_TRANSLATED_BLOCKS, translatedLines)
                                 putParcelableArrayListExtra(EXTRA_BLOCK_BOUNDS, bounds)
@@ -133,6 +136,9 @@ class ScreenCaptureService : Service() {
                                 putExtra(EXTRA_FRAME_HEIGHT, bitmap.height)
                             })
                             updateNotification("${translatedLines.size} região(ões) traduzida(s) na tela.")
+                        } else if (!destroyed) {
+                            lastTextSignature = signature
+                            sendClearTranslations()
                         }
                     }
                 } catch (_: Exception) {
@@ -284,7 +290,12 @@ class ScreenCaptureService : Service() {
         if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
         else intent.getParcelableExtra(EXTRA_RESULT_DATA)
 
+    private fun sendClearTranslations() {
+        sendBroadcast(Intent(ACTION_CLEAR_TRANSLATIONS).setPackage(packageName))
+    }
+
     private fun releaseCapture() {
+        sendClearTranslations()
         imageReader?.setOnImageAvailableListener(null, null)
         virtualDisplay?.release()
         virtualDisplay = null
@@ -315,6 +326,7 @@ class ScreenCaptureService : Service() {
         const val EXTRA_RESULT_DATA = "capture_result_data"
         const val EXTRA_LANGUAGE = "capture_language"
         const val ACTION_TRANSLATION = "com.art.translator.SCREEN_TRANSLATION"
+        const val ACTION_CLEAR_TRANSLATIONS = "com.art.translator.CLEAR_SCREEN_TRANSLATIONS"
         const val EXTRA_TRANSLATED_BLOCKS = "translated_blocks"
         const val EXTRA_BLOCK_BOUNDS = "block_bounds"
         const val EXTRA_BLOCK_COLORS = "block_background_colors"
