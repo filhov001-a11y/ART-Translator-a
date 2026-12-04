@@ -13,6 +13,7 @@ import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.os.Build
 import android.os.IBinder
+import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -30,8 +31,8 @@ class FloatingTranslatorService : Service() {
     private var receiverRegistered = false
     private var automatic = true
     private var languageIndex = 0
-    private val languages = listOf("Japonês", "Coreano", "Chinês")
-    private val languageCodes = listOf("ja", "ko", "zh")
+    private val languages = listOf("Japonês", "Coreano", "Chinês", "Inglês")
+    private val languageCodes = listOf("ja", "ko", "zh", "en")
 
     private val translationReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -60,9 +61,16 @@ class FloatingTranslatorService : Service() {
         automatic = preferences.getBoolean(ScreenCaptureService.PREFERENCE_AUTOMATIC, true)
         languageIndex = preferences.getString(ScreenCaptureService.PREFERENCE_LANGUAGE, "ja")
             ?.let { languageCodes.indexOf(it).takeIf { index -> index >= 0 } } ?: 0
+        if (!Settings.canDrawOverlays(this)) {
+            stopSelf()
+            return
+        }
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         registerTranslationReceiver()
-        showBubble()
+        runCatching { showBubble() }.onFailure {
+            Toast.makeText(this, "Não foi possível exibir o botão flutuante.", Toast.LENGTH_LONG).show()
+            stopSelf()
+        }
     }
 
     private fun registerTranslationReceiver() {
@@ -149,8 +157,9 @@ class FloatingTranslatorService : Service() {
                 else -> true
             }
         }
-        bubble = view
-        windowManager.addView(view, params)
+        runCatching { windowManager.addView(view, params) }
+            .onSuccess { bubble = view }
+            .onFailure { throw it }
     }
 
     private fun toggleMenu() {
@@ -196,9 +205,14 @@ class FloatingTranslatorService : Service() {
             x = 32; y = 340
             flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
         }
-        menu = panel
-        menuParams = params
-        windowManager.addView(panel, params)
+        runCatching { windowManager.addView(panel, params) }
+            .onSuccess {
+                menu = panel
+                menuParams = params
+            }
+            .onFailure {
+                Toast.makeText(this, "Não foi possível abrir o menu flutuante.", Toast.LENGTH_SHORT).show()
+            }
     }
 
     /**
