@@ -203,9 +203,15 @@ class ScreenCaptureService : Service() {
             val buffer: ByteBuffer = plane.buffer
             buffer.rewind()
             padded.copyPixelsFromBuffer(buffer)
-            return Bitmap.createBitmap(padded, 0, 0, width, height)
-        } finally {
+            if (paddedWidth == width) return padded
+            return try {
+                Bitmap.createBitmap(padded, 0, 0, width, height)
+            } finally {
+                padded.recycle()
+            }
+        } catch (error: Exception) {
             padded.recycle()
+            throw error
         }
     }
 
