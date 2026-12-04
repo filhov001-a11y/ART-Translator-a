@@ -7,9 +7,9 @@ A tradução deve substituir visualmente a escrita original dentro dos balões (
 1. O usuário concede a permissão de sobreposição e inicia a captura de tela pelo consentimento oficial do Android.
 2. Um botão flutuante discreto e arrastável fica disponível sobre o leitor.
 3. Um toque abre o menu compacto: Traduzir tela, Automático, Idioma e Configurações.
-4. Ao traduzir, o app captura a tela, detecta regiões de texto e executa OCR para japonês, coreano ou chinês.
-5. O motor traduz os segmentos para português e estima a região de cada balão.
-6. A camada visual cobre o texto original e posiciona a tradução na mesma região. Em balões claros, pode usar preenchimento claro; em fundos ilustrados, deve usar reconstrução/inpainting quando disponível.
+4. Ao traduzir, o app captura a tela, detecta regiões de texto e executa OCR para japonês, coreano, chinês ou inglês.
+5. O motor traduz os segmentos para português e usa as caixas OCR como aproximação da região do balão.
+6. A camada visual cobre a caixa de texto original e posiciona a tradução na mesma região. A versão atual estima uma cor sólida pela mediana de pixels no perímetro; inpainting e reconstrução de fundos ilustrados continuam pendentes.
 7. O usuário pode ocultar as traduções e voltar ao original sem fechar o leitor.
 
 ## Estratégia de implementação
@@ -26,7 +26,7 @@ A tradução deve substituir visualmente a escrita original dentro dos balões (
 - Cobrir texto com um retângulo branco é aceitável apenas em regiões claras simples; não é substituto de inpainting.
 - A reconstrução de fundos ilustrados, texto vertical e balões com múltiplas colunas exigirá validação com páginas reais.
 - Captura de tela e sobreposição dependem de permissões do Android e podem ser bloqueadas por aplicativos com conteúdo protegido (FLAG_SECURE).
-- O projeto atual 0.1.0 ainda faz OCR/tradução de imagens escolhidas na galeria e mostra o resultado abaixo da imagem. A tradução em sobreposição ainda não está implementada.
+- A versão de desenvolvimento 0.2.0-dev já possui captura MediaProjection, OCR/tradução e camada flutuante experimental. A substituição ainda é aproximada: não identifica contornos de balões nem reconstrói fundos ilustrados.
 
 ## Referência fornecida
 O APK MangaTranslator-9.3.apk foi inspecionado em nível de conteúdo do pacote. Foram encontrados recursos OCR, incluindo modelos ONNX de reconhecimento e dados Tesseract para japonês e chinês. A integração desses recursos exige identificar licenças, formatos, tamanho e compatibilidade Android antes de incorporá-los; a presença dos arquivos no APK não prova que possam ser reutilizados diretamente.
