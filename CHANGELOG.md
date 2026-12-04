@@ -39,3 +39,13 @@
 - Adicionada notificação persistente durante a captura.
 - Adicionado encerramento da captura e liberação de VirtualDisplay/ImageReader.
 - Nesta etapa os frames são recebidos e descartados; OCR da tela e tradução sobreposta ainda não foram conectados.
+
+
+## 0.2.0-dev — OCR e tradução da captura
+
+- Ligado o fluxo de frames MediaProjection ao ML Kit.
+- Adicionado OCR específico para japonês, coreano e chinês.
+- Adicionado envio do texto reconhecido ao ML Kit Translate com destino português.
+- O idioma selecionado na tela principal é passado ao serviço de captura.
+- O resultado é emitido como broadcast interno e o serviço atualiza a notificação.
+- Ainda pendente: apresentar a tradução como camada sobre a tela, detectar regiões/balões, preservar onomatopeias e reconstruir o fundo.
