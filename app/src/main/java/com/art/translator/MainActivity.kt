@@ -87,11 +87,17 @@ class MainActivity : ComponentActivity() {
 private fun ArtTranslatorApp() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var language by remember { mutableStateOf(SourceLanguage.JAPANESE) }
     val captureLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == android.app.Activity.RESULT_OK && result.data != null) {
             val captureIntent = Intent(context, ScreenCaptureService::class.java).apply {
                 putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, result.resultCode)
                 putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, result.data)
+                putExtra(ScreenCaptureService.EXTRA_LANGUAGE, when (language) {
+                    SourceLanguage.KOREAN -> ScreenCaptureService.LANG_KOREAN
+                    SourceLanguage.CHINESE -> ScreenCaptureService.LANG_CHINESE
+                    else -> ScreenCaptureService.LANG_JAPANESE
+                })
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(captureIntent)
             else context.startService(captureIntent)
@@ -101,7 +107,6 @@ private fun ArtTranslatorApp() {
     }
     var selectedUri by remember { mutableStateOf<Uri?>(null) }
     var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var language by remember { mutableStateOf(SourceLanguage.JAPANESE) }
     var originalText by remember { mutableStateOf("") }
     var translatedText by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("Escolha uma imagem de mangá para começar.") }
