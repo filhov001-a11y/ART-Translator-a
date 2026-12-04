@@ -32,7 +32,7 @@ A primeira utilização de cada idioma pode exigir internet para baixar os model
 
 ## Requisitos
 
-- Android 8.0 (API 26) ou superior.
+- Android 8.0 (API 26) ou superior, em aparelhos ARM64 (arm64-v8a).
 - Android SDK 35 para compilar.
 - JDK 17.
 - Gradle 8.9 (configurado no workflow do GitHub Actions).
