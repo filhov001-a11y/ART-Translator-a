@@ -59,3 +59,6 @@
 - Adicionada heurística conservadora para manter possíveis onomatopeias curtas sem tradução.
 - A composição ainda usa fundo claro simples; reconstrução/inpainting dos balões e preservação perfeita da arte continuam pendentes.
 - A validação final depende do GitHub Actions e de teste em aparelho Android real.
+
+- A cor de fundo de cada região é estimada por amostragem de pixels ao redor da caixa OCR.
+- A camada de tradução é limpa quando o OCR deixa de encontrar texto ou quando a captura termina.
