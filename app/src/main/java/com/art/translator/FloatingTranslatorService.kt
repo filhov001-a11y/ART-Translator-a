@@ -11,6 +11,7 @@ import android.content.IntentFilter
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
@@ -25,6 +26,7 @@ import android.widget.Toast
 class FloatingTranslatorService : Service() {
     private lateinit var windowManager: WindowManager
     private var bubble: TextView? = null
+    private var statusView: TextView? = null
     private var menu: LinearLayout? = null
     private var menuParams: WindowManager.LayoutParams? = null
     private val translationViews = mutableListOf<View>()
@@ -42,6 +44,11 @@ class FloatingTranslatorService : Service() {
                     return
                 }
                 ScreenCaptureService.ACTION_TRANSLATION -> Unit
+                ScreenCaptureService.ACTION_STATUS -> {
+                    val message = intent.getStringExtra(ScreenCaptureService.EXTRA_STATUS_TEXT) ?: return
+                    showStatus(message)
+                    return
+                }
                 else -> return
             }
             val texts = intent.getStringArrayListExtra(ScreenCaptureService.EXTRA_TRANSLATED_BLOCKS) ?: return
@@ -76,6 +83,7 @@ class FloatingTranslatorService : Service() {
     private fun registerTranslationReceiver() {
         val filter = IntentFilter(ScreenCaptureService.ACTION_TRANSLATION).apply {
             addAction(ScreenCaptureService.ACTION_CLEAR_TRANSLATIONS)
+            addAction(ScreenCaptureService.ACTION_STATUS)
         }
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(translationReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
         else @Suppress("DEPRECATION") registerReceiver(translationReceiver, filter)
@@ -126,7 +134,7 @@ class FloatingTranslatorService : Service() {
             textSize = 19f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
-            setBackgroundColor(0xFF6842D9.toInt())
+            background = roundedBackground(0xFF7657E8.toInt(), 48f)
             elevation = 12f
             setPadding(18, 14, 18, 14)
         }
@@ -189,7 +197,7 @@ class FloatingTranslatorService : Service() {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(24, 20, 24, 20)
-            setBackgroundColor(0xF0181723.toInt())
+            background = roundedBackground(0xF01B1A28.toInt(), 28f)
             elevation = 18f
         }
         panel.addView(label("ART Translator     •     Menu"))
@@ -316,14 +324,51 @@ class FloatingTranslatorService : Service() {
         translationViews.clear()
     }
 
+    private fun roundedBackground(color: Int, radiusDp: Float): GradientDrawable =
+        GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = radiusDp * resources.displayMetrics.density
+        }
+
+    private fun showStatus(message: String) {
+        if (!::windowManager.isInitialized) return
+        val view = statusView ?: TextView(this).also {
+            it.textSize = 12f
+            it.setTextColor(Color.WHITE)
+            it.setPadding(18, 10, 18, 10)
+            it.background = roundedBackground(0xE91B1A28.toInt(), 22f)
+            it.elevation = 24f
+            val params = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                y = (72 * resources.displayMetrics.density).toInt()
+            }
+            runCatching { windowManager.addView(it, params) }
+            statusView = it
+        }
+        view.text = message.take(100)
+        view.visibility = View.VISIBLE
+    }
+
     private fun label(value: String) = TextView(this).apply {
         text = value; textSize = 17f; setTextColor(0xFFD8CCFF.toInt())
         setPadding(8, 12, 8, 18)
     }
 
     private fun action(value: String, click: () -> Unit) = TextView(this).apply {
-        text = value; textSize = 16f; setTextColor(Color.WHITE)
-        setPadding(12, 16, 12, 16)
+        text = value; textSize = 15f; setTextColor(Color.WHITE)
+        setPadding(16, 13, 16, 13)
+        background = roundedBackground(0xFF302B43.toInt(), 16f)
+        val params = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT)
+        params.bottomMargin = 7
+        layoutParams = params
         setOnClickListener { click() }
     }
 
@@ -337,6 +382,8 @@ class FloatingTranslatorService : Service() {
         if (receiverRegistered) runCatching { unregisterReceiver(translationReceiver) }
         clearTranslations()
         removeMenu()
+        statusView?.let { runCatching { windowManager.removeView(it) } }
+        statusView = null
         bubble?.let { runCatching { windowManager.removeView(it) } }
         bubble = null
         super.onDestroy()
