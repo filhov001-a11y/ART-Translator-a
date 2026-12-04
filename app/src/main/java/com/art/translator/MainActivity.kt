@@ -135,7 +135,7 @@ private fun ArtTranslatorApp() {
                             color = Color(0xFFB8B4C8), style = MaterialTheme.typography.bodySmall)
                         Button(onClick = {
                             if (Settings.canDrawOverlays(context)) {
-                                context.startService(Intent(context, FloatingTranslatorService::class.java))
+                                context.startForegroundService(Intent(context, FloatingTranslatorService::class.java))
                                 status = "Botão flutuante ativado. Abra seu leitor e toque em 文A."
                             } else {
                                 val permissionIntent = Intent(
