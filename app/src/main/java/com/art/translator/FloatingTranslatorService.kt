@@ -130,7 +130,11 @@ class FloatingTranslatorService : Service() {
             elevation = 12f
             setPadding(18, 14, 18, 14)
         }
-        val params = overlayParams(WRAP_CONTENT, WRAP_CONTENT)
+        val positionPrefs = getSharedPreferences(POSITION_PREFERENCES, MODE_PRIVATE)
+        val params = overlayParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+            x = positionPrefs.getInt(POSITION_X, 24).coerceAtLeast(0)
+            y = positionPrefs.getInt(POSITION_Y, 260).coerceAtLeast(0)
+        }
         var downX = 0
         var downY = 0
         var startX = 0
@@ -146,12 +150,18 @@ class FloatingTranslatorService : Service() {
                     val dx = event.rawX.toInt() - downX
                     val dy = event.rawY.toInt() - downY
                     if (kotlin.math.abs(dx) + kotlin.math.abs(dy) > 8) dragged = true
-                    params.x = startX + dx; params.y = startY + dy
+                    val display = resources.displayMetrics
+                    params.x = (startX + dx).coerceIn(0, (display.widthPixels - view.width).coerceAtLeast(0))
+                    params.y = (startY + dy).coerceIn(0, (display.heightPixels - view.height).coerceAtLeast(0))
                     runCatching { windowManager.updateViewLayout(view, params) }
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (!dragged) toggleMenu()
+                    if (dragged) {
+                        positionPrefs.edit().putInt(POSITION_X, params.x).putInt(POSITION_Y, params.y).apply()
+                    } else {
+                        toggleMenu()
+                    }
                     true
                 }
                 else -> true
@@ -326,6 +336,9 @@ class FloatingTranslatorService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
+        private const val POSITION_PREFERENCES = "art_translator_overlay_position"
+        private const val POSITION_X = "bubble_x"
+        private const val POSITION_Y = "bubble_y"
         private const val WRAP_CONTENT = WindowManager.LayoutParams.WRAP_CONTENT
         private const val MAX_OVERLAYS = 35
         private const val MIN_TEXT_WIDTH = 48
