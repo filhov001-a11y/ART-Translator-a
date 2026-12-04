@@ -198,7 +198,14 @@ class FloatingTranslatorService : Service() {
         })
         panel.addView(action("Limpar traduções") { clearTranslations() })
         panel.addView(action("Configurações") {
-            Toast.makeText(this, "As configurações avançadas serão adicionadas depois.", Toast.LENGTH_SHORT).show()
+            removeMenu()
+            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        })
+        panel.addView(action("Encerrar tradução") {
+            stopService(Intent(this, ScreenCaptureService::class.java))
+            clearTranslations()
+            removeMenu()
+            Toast.makeText(this, "Captura e tradução encerradas.", Toast.LENGTH_SHORT).show()
         })
         panel.addView(action("Fechar menu") { removeMenu() })
         val params = overlayParams(300, WRAP_CONTENT).apply {
