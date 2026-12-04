@@ -15,3 +15,10 @@
 - Substituição do texto diretamente dentro dos balões.
 - Remoção/inpainting do texto original.
 - Histórico de traduções.
+
+
+## Próxima etapa — tradução em sobreposição
+
+- Decisão aprovada: substituir visualmente o texto original dentro dos balões.
+- Especificação do fluxo flutuante, captura de tela, OCR, tradução e limitações documentada em `docs/OVERLAY_TRANSLATION_PLAN.md`.
+- A implementação do serviço de sobreposição e da reconstrução de fundos ainda está pendente.
