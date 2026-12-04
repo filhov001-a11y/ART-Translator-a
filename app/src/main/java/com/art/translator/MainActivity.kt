@@ -1,9 +1,11 @@
 package com.art.translator
 
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -125,6 +127,35 @@ private fun ArtTranslatorApp() {
                     fontWeight = FontWeight.Bold, color = Color(0xFFD8CCFF))
                 Text("Leitor de texto de mangás • tradução para português",
                     color = Color(0xFFB8B4C8), style = MaterialTheme.typography.bodyMedium)
+
+                OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color(0xFF1B1A27))) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("BOTÃO FLUTUANTE", color = Color(0xFFB69CFF), fontWeight = FontWeight.Bold)
+                        Text("Ative para abrir o menu do ART Translator sobre o leitor de mangás.",
+                            color = Color(0xFFB8B4C8), style = MaterialTheme.typography.bodySmall)
+                        Button(onClick = {
+                            if (Settings.canDrawOverlays(context)) {
+                                context.startService(Intent(context, FloatingTranslatorService::class.java))
+                                status = "Botão flutuante ativado. Abra seu leitor e toque em 文A."
+                            } else {
+                                val permissionIntent = Intent(
+                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    Uri.parse("package:${context.packageName}")
+                                )
+                                context.startActivity(permissionIntent)
+                                status = "Autorize 'Sobrepor a outros apps' e volte para ativar o botão."
+                            }
+                        }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Ativar botão flutuante")
+                        }
+                        OutlinedButton(onClick = {
+                            context.stopService(Intent(context, FloatingTranslatorService::class.java))
+                            status = "Botão flutuante desligado."
+                        }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Desativar botão flutuante")
+                        }
+                    }
+                }
 
                 OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color(0xFF1B1A27))) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
