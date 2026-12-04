@@ -110,6 +110,7 @@ class ScreenCaptureService : Service() {
                         activeTranslator.downloadModelIfNeeded(DownloadConditions.Builder().build()).await()
                         val translatedLines = ArrayList<String>()
                         val bounds = ArrayList<Rect>()
+                        val backgroundColors = ArrayList<Int>()
                         for (block in blocks) {
                             if (destroyed) break
                             val original = block.text.trim()
@@ -120,12 +121,14 @@ class ScreenCaptureService : Service() {
                             if (translated.isNotBlank()) {
                                 translatedLines.add(translated)
                                 bounds.add(Rect(box))
+                                backgroundColors.add(sampleBackgroundColor(bitmap, box))
                             }
                         }
                         if (!destroyed && translatedLines.isNotEmpty()) {
                             sendBroadcast(Intent(ACTION_TRANSLATION).setPackage(packageName).apply {
                                 putStringArrayListExtra(EXTRA_TRANSLATED_BLOCKS, translatedLines)
                                 putParcelableArrayListExtra(EXTRA_BLOCK_BOUNDS, bounds)
+                                putIntegerArrayListExtra(EXTRA_BLOCK_COLORS, backgroundColors)
                                 putExtra(EXTRA_FRAME_WIDTH, bitmap.width)
                                 putExtra(EXTRA_FRAME_HEIGHT, bitmap.height)
                             })
@@ -190,6 +193,38 @@ class ScreenCaptureService : Service() {
         LANG_KOREAN -> TranslateLanguage.KOREAN
         LANG_CHINESE -> TranslateLanguage.CHINESE
         else -> TranslateLanguage.JAPANESE
+    }
+
+    /**
+     * Estima a cor do balão amostrando pixels ao redor da caixa OCR.
+     * Não reconstrói arte: é uma aproximação para evitar um fundo branco fixo.
+     */
+    private fun sampleBackgroundColor(bitmap: Bitmap, rect: Rect): Int {
+        val offset = 4
+        val centerX = rect.centerX().coerceIn(0, bitmap.width - 1)
+        val centerY = rect.centerY().coerceIn(0, bitmap.height - 1)
+        val candidates = listOf(
+            rect.left - offset to rect.top - offset,
+            centerX to rect.top - offset,
+            rect.right + offset to rect.top - offset,
+            rect.left - offset to centerY,
+            rect.right + offset to centerY,
+            rect.left - offset to rect.bottom + offset,
+            centerX to rect.bottom + offset,
+            rect.right + offset to rect.bottom + offset
+        ).mapNotNull { (x, y) ->
+            if (x in 0 until bitmap.width && y in 0 until bitmap.height) bitmap.getPixel(x, y) else null
+        }
+        if (candidates.isEmpty()) return android.graphics.Color.WHITE
+        fun median(channel: (Int) -> Int): Int {
+            val values = candidates.map(channel).sorted()
+            return values[values.size / 2]
+        }
+        return android.graphics.Color.rgb(
+            median { android.graphics.Color.red(it) },
+            median { android.graphics.Color.green(it) },
+            median { android.graphics.Color.blue(it) }
+        )
     }
 
     private fun Image.toBitmap(): Bitmap {
@@ -282,6 +317,7 @@ class ScreenCaptureService : Service() {
         const val ACTION_TRANSLATION = "com.art.translator.SCREEN_TRANSLATION"
         const val EXTRA_TRANSLATED_BLOCKS = "translated_blocks"
         const val EXTRA_BLOCK_BOUNDS = "block_bounds"
+        const val EXTRA_BLOCK_COLORS = "block_background_colors"
         const val EXTRA_FRAME_WIDTH = "frame_width"
         const val EXTRA_FRAME_HEIGHT = "frame_height"
         const val LANG_JAPANESE = "ja"
