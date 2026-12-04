@@ -100,7 +100,7 @@ private fun ArtTranslatorApp() {
             scope.launch {
                 previewBitmap = try {
                     withContext(Dispatchers.IO) {
-                        context.contentResolver?.openInputStream(uri)
+                        context.contentResolver.openInputStream(uri)
                             ?.use { BitmapFactory.decodeStream(it) }
                     }
                 } catch (_: Exception) { null }
