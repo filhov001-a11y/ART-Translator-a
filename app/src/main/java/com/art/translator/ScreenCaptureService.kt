@@ -104,7 +104,7 @@ class ScreenCaptureService : Service() {
                     val recognized = recognizer?.process(InputImage.fromBitmap(bitmap, 0))?.await()
                     val activeTranslator = translator ?: return@launch
                     val blocks = recognized?.textBlocks.orEmpty()
-                    val signature = blocks.joinToString("|") { it.text.trim() }
+                    val signature = blocks.joinToString("|") { "${it.text.trim()}@${it.boundingBox}" }
                     if (blocks.isNotEmpty() && signature != lastTextSignature) {
                         lastTextSignature = signature
                         activeTranslator.downloadModelIfNeeded(DownloadConditions.Builder().build()).await()
