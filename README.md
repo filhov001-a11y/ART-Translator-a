@@ -11,6 +11,17 @@ Aplicativo Android para extrair texto de imagens de mangá e traduzi-lo para por
 - Interface em português, tema escuro e detalhes violeta.
 - Modelos de tradução baixados sob demanda pelo ML Kit.
 
+
+## Desenvolvimento do modo flutuante (0.2.0-dev)
+
+Na branch `feature/floating-overlay-reader` foi adicionada a base do botão flutuante:
+- Serviço Android em primeiro plano com notificação persistente.
+- Botão flutuante arrastável e menu compacto.
+- Solicitação da permissão Android para sobrepor outros aplicativos.
+- Seleção simples do idioma no menu.
+
+**Ainda não é um tradutor sobreposto funcional.** A ação “Traduzir tela” ainda é um marcador, pois a captura MediaProjection, o OCR da tela, a reconstrução do fundo e a composição do texto traduzido ainda não foram integrados. O modo automático também é apenas um controle visual nesta etapa.
+
 ## Limitações desta versão
 
 A tradução é exibida em cartões abaixo da imagem. O aplicativo **ainda não** apaga o texto original, redesenha os balões, nem insere a tradução dentro da imagem. Também não possui histórico de páginas.
