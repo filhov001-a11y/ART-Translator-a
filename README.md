@@ -22,11 +22,11 @@ Na branch `feature/floating-overlay-reader` foi adicionada a base do botão flut
 - Solicitação explícita de consentimento MediaProjection pelo Android.
 - Serviço separado de captura em primeiro plano, com notificação persistente e liberação dos recursos ao encerrar.
 
-**Sobreposição experimental implementada na branch de desenvolvimento.** O serviço de captura encaminha os quadros ao ML Kit, reconhece blocos em japonês, coreano ou chinês, traduz cada bloco para português e envia texto + coordenadas ao serviço flutuante. O serviço desenha caixas claras nas regiões reconhecidas, com o texto traduzido por cima. O processamento limita a frequência dos quadros e evita repetir a tradução quando o texto permanece igual. Há uma heurística para preservar possíveis onomatopeias curtas.
+**Sobreposição experimental implementada na branch de desenvolvimento.** O serviço de captura encaminha os quadros ao ML Kit, reconhece blocos em japonês, coreano ou chinês, traduz cada bloco para português e envia texto + coordenadas ao serviço flutuante. O serviço desenha caixas nas regiões reconhecidas, usando uma cor de fundo estimada a partir dos pixels ao redor do texto, com a tradução por cima. O processamento limita a frequência dos quadros, evita repetir traduções e limpa a camada quando o texto some ou a captura é encerrada. Há uma heurística para preservar possíveis onomatopeias curtas.
 
 ## Limitações desta versão
 
-A sobreposição atual é uma primeira composição geométrica: caixas claras cobrem as regiões OCR e exibem a tradução, mas não fazem inpainting nem recuperam o desenho/textura do balão. O posicionamento pode variar conforme barras do sistema, rotação, escala e layout do aplicativo de origem. A heurística de onomatopeias não é perfeita e pode preservar algumas falas curtas. O modo automático do menu ainda não altera o comportamento da captura. Também não há histórico de páginas.
+A sobreposição atual é uma primeira composição geométrica: caixas com cor estimada cobrem as regiões OCR e exibem a tradução, mas não fazem inpainting nem recuperam com precisão o desenho/textura do balão. O posicionamento pode variar conforme barras do sistema, rotação, escala e layout do aplicativo de origem. A heurística de onomatopeias não é perfeita e pode preservar algumas falas curtas. O modo automático do menu ainda não altera o comportamento da captura. Também não há histórico de páginas.
 
 A primeira utilização de cada idioma pode exigir internet para baixar os modelos de OCR/tradução. A disponibilidade offline depende de os modelos já estarem baixados. Depois do download, os recursos do ML Kit podem funcionar localmente, conforme disponibilidade do modelo no aparelho.
 
