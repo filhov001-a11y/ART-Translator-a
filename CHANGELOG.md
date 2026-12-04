@@ -71,3 +71,5 @@
 - O menu flutuante oferece inglês como idioma adicional e verifica falhas ao adicionar suas janelas.
 - As ações Configurações e Encerrar tradução agora abrem a tela principal e encerram a captura de fato.
 - A estimativa de cor do fundo usa amostras distribuídas pelo perímetro da caixa OCR e mediana por canal.
+
+- A posição do botão flutuante agora é salva entre sessões e o arraste é limitado aos limites da tela.
