@@ -61,7 +61,9 @@ class FloatingTranslatorService : Service() {
     }
 
     private fun registerTranslationReceiver() {
-        val filter = IntentFilter(ScreenCaptureService.ACTION_TRANSLATION)
+        val filter = IntentFilter(ScreenCaptureService.ACTION_TRANSLATION).apply {
+            addAction(ScreenCaptureService.ACTION_CLEAR_TRANSLATIONS)
+        }
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(translationReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
         else @Suppress("DEPRECATION") registerReceiver(translationReceiver, filter)
         receiverRegistered = true
