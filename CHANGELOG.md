@@ -30,3 +30,12 @@
 - Adicionada solicitação da permissão Android para sobrepor outros aplicativos.
 - Incluído controle para ativar e desativar o botão flutuante.
 - A captura da tela e a substituição do texto nos balões ainda não estão implementadas.
+
+
+## 0.2.0-dev — base de captura autorizada
+
+- Adicionada solicitação de consentimento de captura via MediaProjection.
+- Criado serviço de captura em primeiro plano com o tipo `mediaProjection`.
+- Adicionada notificação persistente durante a captura.
+- Adicionado encerramento da captura e liberação de VirtualDisplay/ImageReader.
+- Nesta etapa os frames são recebidos e descartados; OCR da tela e tradução sobreposta ainda não foram conectados.
