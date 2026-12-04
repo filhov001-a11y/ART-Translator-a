@@ -22,3 +22,11 @@
 - Decisão aprovada: substituir visualmente o texto original dentro dos balões.
 - Especificação do fluxo flutuante, captura de tela, OCR, tradução e limitações documentada em `docs/OVERLAY_TRANSLATION_PLAN.md`.
 - A implementação do serviço de sobreposição e da reconstrução de fundos ainda está pendente.
+
+## 0.2.0-dev — base do menu flutuante
+
+- Criado serviço Android para exibir botão flutuante arrastável.
+- Adicionado menu compacto com traduzir tela, modo automático, idioma e configurações.
+- Adicionada solicitação da permissão Android para sobrepor outros aplicativos.
+- Incluído controle para ativar e desativar o botão flutuante.
+- A captura da tela e a substituição do texto nos balões ainda não estão implementadas.
