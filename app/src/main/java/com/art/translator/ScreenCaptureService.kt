@@ -210,7 +210,7 @@ class ScreenCaptureService : Service() {
                 padded.recycle()
             }
         } catch (error: Exception) {
-            padded.recycle()
+            if (!padded.isRecycled) padded.recycle()
             throw error
         }
     }
