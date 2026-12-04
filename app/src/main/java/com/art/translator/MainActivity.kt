@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -86,6 +87,18 @@ class MainActivity : ComponentActivity() {
 private fun ArtTranslatorApp() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val captureLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK && result.data != null) {
+            val captureIntent = Intent(context, ScreenCaptureService::class.java).apply {
+                putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, result.resultCode)
+                putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, result.data)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(captureIntent)
+            else context.startService(captureIntent)
+        } else {
+            android.widget.Toast.makeText(context, "A captura de tela não foi autorizada.", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
     var selectedUri by remember { mutableStateOf<Uri?>(null) }
     var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var language by remember { mutableStateOf(SourceLanguage.JAPANESE) }
@@ -153,6 +166,19 @@ private fun ArtTranslatorApp() {
                             status = "Botão flutuante desligado."
                         }, modifier = Modifier.fillMaxWidth()) {
                             Text("Desativar botão flutuante")
+                        }
+                        OutlinedButton(onClick = {
+                            val manager = context.getSystemService(android.content.Context.MEDIA_PROJECTION_SERVICE) as android.media.projection.MediaProjectionManager
+                            captureLauncher.launch(manager.createScreenCaptureIntent())
+                            status = "Confirme na janela do Android para permitir a captura da tela."
+                        }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Autorizar captura da tela")
+                        }
+                        OutlinedButton(onClick = {
+                            context.stopService(Intent(context, ScreenCaptureService::class.java))
+                            status = "Captura da tela encerrada."
+                        }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Parar captura")
                         }
                     }
                 }
