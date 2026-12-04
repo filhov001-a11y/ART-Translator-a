@@ -18,11 +18,11 @@ Na branch `feature/floating-overlay-reader` foi adicionada a base do botão flut
 - Serviço Android em primeiro plano com notificação persistente.
 - Botão flutuante arrastável e menu compacto.
 - Solicitação da permissão Android para sobrepor outros aplicativos.
-- Seleção simples do idioma no menu.
+- Seleção de idioma no menu, salva para a próxima captura.
 - Solicitação explícita de consentimento MediaProjection pelo Android.
 - Serviço separado de captura em primeiro plano, com notificação persistente e liberação dos recursos ao encerrar.
 
-**Sobreposição experimental implementada na branch de desenvolvimento.** O serviço de captura encaminha os quadros ao ML Kit, reconhece blocos em japonês, coreano ou chinês, traduz cada bloco para português e envia texto + coordenadas ao serviço flutuante. O serviço desenha caixas nas regiões reconhecidas, usando uma cor de fundo estimada a partir dos pixels ao redor do texto, com a tradução por cima. O processamento limita a frequência dos quadros, evita repetir traduções e limpa a camada quando o texto some ou a captura é encerrada. Há uma heurística para preservar possíveis onomatopeias curtas.
+**Sobreposição experimental implementada na branch de desenvolvimento.** O serviço de captura encaminha os quadros ao ML Kit, reconhece blocos em japonês, coreano, chinês ou inglês, traduz cada bloco para português e envia texto + coordenadas ao serviço flutuante. O serviço desenha caixas nas regiões reconhecidas, usando uma cor de fundo estimada a partir dos pixels ao redor do texto, com a tradução por cima. O processamento limita a frequência dos quadros, evita repetir traduções e limpa a camada quando o texto some ou a captura é encerrada. Há uma heurística para preservar possíveis onomatopeias curtas.
 
 ## Limitações desta versão
 
