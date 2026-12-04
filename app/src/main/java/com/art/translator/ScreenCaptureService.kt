@@ -38,8 +38,8 @@ import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Captura autorizada pelo usuário. Faz OCR e tradução do texto da tela.
- * A substituição visual dentro dos balões ainda será implementada.
+ * Captura autorizada pelo usuário. Reconhece e traduz blocos de texto da tela.
+ * A camada flutuante apresenta os blocos traduzidos sobre as regiões detectadas.
  */
 class ScreenCaptureService : Service() {
     private var projection: MediaProjection? = null
@@ -51,13 +51,14 @@ class ScreenCaptureService : Service() {
     private var selectedLanguage = LANG_JAPANESE
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val processing = AtomicBoolean(false)
+    @Volatile private var destroyed = false
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (projection != null) return START_NOT_STICKY
         val code = intent?.getIntExtra(EXTRA_RESULT_CODE, 0) ?: 0
         val data = intent?.let { readResultData(it) }
         if (code == 0 || data == null) {
-            stopSelf()
+            stopSelf(startId)
             return START_NOT_STICKY
         }
 
@@ -67,7 +68,7 @@ class ScreenCaptureService : Service() {
         projection = try {
             manager.getMediaProjection(code, data)
         } catch (_: Exception) {
-            stopSelf()
+            stopSelf(startId)
             return START_NOT_STICKY
         }
 
@@ -84,32 +85,50 @@ class ScreenCaptureService : Service() {
         val height = metrics.heightPixels.coerceAtLeast(1)
         imageReader = ImageReader.newInstance(width, height, android.graphics.PixelFormat.RGBA_8888, 2)
         imageReader?.setOnImageAvailableListener({ reader ->
-            val frame = reader.acquireLatestImage() ?: return@setOnImageAvailableListener
-            if (!processing.compareAndSet(false, true)) {
+            val frame = try { reader.acquireLatestImage() } catch (_: Exception) { null }
+                ?: return@setOnImageAvailableListener
+            if (destroyed || !processing.compareAndSet(false, true)) {
                 frame.close()
                 return@setOnImageAvailableListener
             }
             serviceScope.launch {
+                var bitmap: Bitmap? = null
                 try {
-                    val bitmap = frame.toBitmap()
-                    frame.close()
+                    bitmap = frame.toBitmap()
                     val recognized = recognizer?.process(InputImage.fromBitmap(bitmap, 0))?.await()
-                    val text = recognized?.text.orEmpty().trim()
-                    bitmap.recycle()
-                    if (text.isNotBlank()) {
-                        translator?.downloadModelIfNeeded(DownloadConditions.Builder().build())?.await()
-                        val translated = translator?.translate(text)?.await().orEmpty()
-                        if (translated.isNotBlank()) {
+                    val activeTranslator = translator ?: return@launch
+                    val blocks = recognized?.textBlocks.orEmpty()
+                    if (blocks.isNotEmpty()) {
+                        activeTranslator.downloadModelIfNeeded(DownloadConditions.Builder().build()).await()
+                        val translatedLines = ArrayList<String>()
+                        val bounds = ArrayList<Rect>()
+                        for (block in blocks) {
+                            if (destroyed) break
+                            val original = block.text.trim()
+                            val box = block.boundingBox
+                            if (original.isBlank() || box == null) continue
+                            val translated = runCatching { activeTranslator.translate(original).await() }
+                                .getOrNull().orEmpty().trim()
+                            if (translated.isNotBlank()) {
+                                translatedLines.add(translated)
+                                bounds.add(Rect(box))
+                            }
+                        }
+                        if (!destroyed && translatedLines.isNotEmpty()) {
                             sendBroadcast(Intent(ACTION_TRANSLATION).setPackage(packageName).apply {
-                                putExtra(EXTRA_ORIGINAL_TEXT, text)
-                                putExtra(EXTRA_TRANSLATED_TEXT, translated)
+                                putStringArrayListExtra(EXTRA_TRANSLATED_BLOCKS, translatedLines)
+                                putParcelableArrayListExtra(EXTRA_BLOCK_BOUNDS, bounds)
+                                putExtra(EXTRA_FRAME_WIDTH, bitmap.width)
+                                putExtra(EXTRA_FRAME_HEIGHT, bitmap.height)
                             })
-                            updateNotification("Texto detectado e traduzido. Abra o ART Translator para visualizar.")
+                            updateNotification("${translatedLines.size} região(ões) traduzida(s) na tela.")
                         }
                     }
                 } catch (_: Exception) {
-                    updateNotification("Captura ativa. Não foi possível processar este quadro.")
+                    if (!destroyed) updateNotification("Captura ativa. Falha ao processar este quadro; tentando novamente.")
                 } finally {
+                    bitmap?.recycle()
+                    frame.close()
                     processing.set(false)
                 }
             }
@@ -129,7 +148,7 @@ class ScreenCaptureService : Service() {
         )
         if (virtualDisplay == null) {
             releaseCapture()
-            stopSelf()
+            stopSelf(startId)
             return START_NOT_STICKY
         }
         return START_NOT_STICKY
@@ -148,18 +167,20 @@ class ScreenCaptureService : Service() {
     }
 
     private fun Image.toBitmap(): Bitmap {
-        val plane = planes[0]
+        val plane = planes.firstOrNull() ?: error("Quadro sem plano de pixels")
         val pixelStride = plane.pixelStride
+        require(pixelStride > 0 && width > 0 && height > 0) { "Dimensões inválidas da captura" }
         val rowStride = plane.rowStride
-        val rowPadding = rowStride - pixelStride * width
-        val paddedWidth = width + rowPadding / pixelStride
+        val paddedWidth = (rowStride / pixelStride).coerceAtLeast(width)
         val padded = Bitmap.createBitmap(paddedWidth, height, Bitmap.Config.ARGB_8888)
-        val buffer: ByteBuffer = plane.buffer
-        buffer.rewind()
-        padded.copyPixelsFromBuffer(buffer)
-        val cropped = Bitmap.createBitmap(padded, 0, 0, width, height)
-        padded.recycle()
-        return cropped
+        try {
+            val buffer: ByteBuffer = plane.buffer
+            buffer.rewind()
+            padded.copyPixelsFromBuffer(buffer)
+            return Bitmap.createBitmap(padded, 0, 0, width, height)
+        } finally {
+            padded.recycle()
+        }
     }
 
     private fun startCaptureForeground() {
@@ -174,7 +195,7 @@ class ScreenCaptureService : Service() {
             else @Suppress("DEPRECATION") Notification.Builder(this)
         val notification = builder.setSmallIcon(android.R.drawable.ic_menu_camera)
             .setContentTitle("ART Translator capturando a tela")
-            .setContentText("OCR e tradução serão processados após sua autorização.")
+            .setContentText("OCR e tradução são processados após sua autorização.")
             .setOngoing(true).build()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
@@ -182,6 +203,7 @@ class ScreenCaptureService : Service() {
     }
 
     private fun updateNotification(message: String) {
+        if (destroyed) return
         val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
             Notification.Builder(this, "art_translator_capture")
@@ -196,15 +218,16 @@ class ScreenCaptureService : Service() {
         else intent.getParcelableExtra(EXTRA_RESULT_DATA)
 
     private fun releaseCapture() {
+        imageReader?.setOnImageAvailableListener(null, null)
         virtualDisplay?.release()
         virtualDisplay = null
-        imageReader?.setOnImageAvailableListener(null, null)
         imageReader?.close()
         imageReader = null
-        callback?.let { projection?.unregisterCallback(it) }
+        callback?.let { runCatching { projection?.unregisterCallback(it) } }
         callback = null
-        projection?.stop()
+        val oldProjection = projection
         projection = null
+        runCatching { oldProjection?.stop() }
         recognizer?.close()
         recognizer = null
         translator?.close()
@@ -212,6 +235,7 @@ class ScreenCaptureService : Service() {
     }
 
     override fun onDestroy() {
+        destroyed = true
         releaseCapture()
         serviceScope.cancel()
         super.onDestroy()
@@ -224,8 +248,10 @@ class ScreenCaptureService : Service() {
         const val EXTRA_RESULT_DATA = "capture_result_data"
         const val EXTRA_LANGUAGE = "capture_language"
         const val ACTION_TRANSLATION = "com.art.translator.SCREEN_TRANSLATION"
-        const val EXTRA_ORIGINAL_TEXT = "original_text"
-        const val EXTRA_TRANSLATED_TEXT = "translated_text"
+        const val EXTRA_TRANSLATED_BLOCKS = "translated_blocks"
+        const val EXTRA_BLOCK_BOUNDS = "block_bounds"
+        const val EXTRA_FRAME_WIDTH = "frame_width"
+        const val EXTRA_FRAME_HEIGHT = "frame_height"
         const val LANG_JAPANESE = "ja"
         const val LANG_KOREAN = "ko"
         const val LANG_CHINESE = "zh"
