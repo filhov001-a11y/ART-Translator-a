@@ -5,6 +5,8 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
@@ -56,6 +58,24 @@ class ScreenCaptureService : Service() {
     @Volatile private var destroyed = false
     @Volatile private var lastFrameProcessedAt = 0L
     @Volatile private var lastTextSignature = ""
+    @Volatile private var automaticProcessing = true
+    private var controlReceiverRegistered = false
+
+    private val controlReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != ACTION_AUTO_MODE) return
+            automaticProcessing = intent.getBooleanExtra(EXTRA_AUTO_ENABLED, true)
+            if (!automaticProcessing) sendClearTranslations()
+        }
+    }
+
+    private fun registerControlReceiver() {
+        if (controlReceiverRegistered) return
+        val filter = IntentFilter(ACTION_AUTO_MODE)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(controlReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        else @Suppress("DEPRECATION") registerReceiver(controlReceiver, filter)
+        controlReceiverRegistered = true
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (projection != null) return START_NOT_STICKY
@@ -67,6 +87,9 @@ class ScreenCaptureService : Service() {
         }
 
         selectedLanguage = intent.getStringExtra(EXTRA_LANGUAGE) ?: LANG_JAPANESE
+        automaticProcessing = getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
+            .getBoolean(PREFERENCE_AUTOMATIC, true)
+        registerControlReceiver()
         startCaptureForeground()
         val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         projection = try {
@@ -92,7 +115,7 @@ class ScreenCaptureService : Service() {
             val frame = try { reader.acquireLatestImage() } catch (_: Exception) { null }
                 ?: return@setOnImageAvailableListener
             val now = SystemClock.elapsedRealtime()
-            if (destroyed || now - lastFrameProcessedAt < MIN_FRAME_INTERVAL_MS ||
+            if (destroyed || !automaticProcessing || now - lastFrameProcessedAt < MIN_FRAME_INTERVAL_MS ||
                 !processing.compareAndSet(false, true)) {
                 frame.close()
                 return@setOnImageAvailableListener
@@ -317,8 +340,10 @@ class ScreenCaptureService : Service() {
 
     override fun onDestroy() {
         destroyed = true
-        releaseCapture()
+        if (controlReceiverRegistered) runCatching { unregisterReceiver(controlReceiver) }
+        controlReceiverRegistered = false
         serviceScope.cancel()
+        releaseCapture()
         super.onDestroy()
     }
 
@@ -330,6 +355,11 @@ class ScreenCaptureService : Service() {
         const val EXTRA_LANGUAGE = "capture_language"
         const val ACTION_TRANSLATION = "com.art.translator.SCREEN_TRANSLATION"
         const val ACTION_CLEAR_TRANSLATIONS = "com.art.translator.CLEAR_SCREEN_TRANSLATIONS"
+        const val ACTION_AUTO_MODE = "com.art.translator.SET_AUTOMATIC_MODE"
+        const val EXTRA_AUTO_ENABLED = "automatic_enabled"
+        const val PREFERENCES_NAME = "art_translator_settings"
+        const val PREFERENCE_AUTOMATIC = "automatic_mode"
+        const val PREFERENCE_LANGUAGE = "source_language"
         const val EXTRA_TRANSLATED_BLOCKS = "translated_blocks"
         const val EXTRA_BLOCK_BOUNDS = "block_bounds"
         const val EXTRA_BLOCK_COLORS = "block_background_colors"
