@@ -73,3 +73,5 @@
 - A estimativa de cor do fundo usa amostras distribuídas pelo perímetro da caixa OCR e mediana por canal.
 
 - A posição do botão flutuante agora é salva entre sessões e o arraste é limitado aos limites da tela.
+
+- O APK foi otimizado para empacotar apenas bibliotecas ARM64, reduzindo o tamanho para o Galaxy A14 e outros aparelhos ARM64.
