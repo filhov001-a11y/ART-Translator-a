@@ -4,6 +4,17 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val stableKeystorePath = System.getenv("ANDROID_KEYSTORE_FILE")
+val stableKeystorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+val stableKeyAlias = System.getenv("ANDROID_KEY_ALIAS")
+val stableKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+val hasStableSigning = listOf(
+    stableKeystorePath,
+    stableKeystorePassword,
+    stableKeyAlias,
+    stableKeyPassword
+).all { !it.isNullOrBlank() }
+
 android {
     namespace = "com.art.translator"
     compileSdk = 35
@@ -15,8 +26,27 @@ android {
         }
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0-dev"
+        versionCode = 3
+        versionName = "0.3.0"
+    }
+
+    signingConfigs {
+        if (hasStableSigning) {
+            create("stable") {
+                storeFile = file(stableKeystorePath!!)
+                storePassword = stableKeystorePassword
+                keyAlias = stableKeyAlias
+                keyPassword = stableKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        getByName("debug") {
+            if (hasStableSigning) {
+                signingConfig = signingConfigs.getByName("stable")
+            }
+        }
     }
 
     buildFeatures { compose = true }
