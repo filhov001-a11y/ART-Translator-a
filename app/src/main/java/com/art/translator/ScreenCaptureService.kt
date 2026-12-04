@@ -102,6 +102,7 @@ class ScreenCaptureService : Service() {
             return START_NOT_STICKY
         }
 
+        sendStatus("Captura autorizada. Preparando reconhecimento de texto.")
         recognizer = createRecognizer(selectedLanguage)
         translator = Translation.getClient(
             TranslatorOptions.Builder()
@@ -124,6 +125,7 @@ class ScreenCaptureService : Service() {
                 return@setOnImageAvailableListener
             }
             lastFrameProcessedAt = now
+            sendStatus("Analisando a tela…")
             serviceScope.launch {
                 var bitmap: Bitmap? = null
                 try {
@@ -135,8 +137,11 @@ class ScreenCaptureService : Service() {
                     if (blocks.isEmpty()) {
                         if (lastTextSignature.isNotEmpty()) sendClearTranslations()
                         lastTextSignature = ""
+                        sendStatus("Captura ativa. Nenhum texto detectado nesta tela.")
                     } else if (signature != lastTextSignature) {
+                        sendStatus("Texto detectado. Preparando o modelo de tradução…")
                         activeTranslator.downloadModelIfNeeded(DownloadConditions.Builder().build()).await()
+                        sendStatus("Traduzindo texto para português…")
                         val translatedLines = ArrayList<String>()
                         val bounds = ArrayList<Rect>()
                         val backgroundColors = ArrayList<Int>()
@@ -162,14 +167,20 @@ class ScreenCaptureService : Service() {
                                 putExtra(EXTRA_FRAME_WIDTH, bitmap.width)
                                 putExtra(EXTRA_FRAME_HEIGHT, bitmap.height)
                             })
-                            updateNotification("${translatedLines.size} região(ões) traduzida(s) na tela.")
+                            val message = translatedLines.size.toString() + " região(ões) traduzida(s) na tela"
+                            updateNotification(message)
+                            sendStatus(message)
                         } else if (!destroyed) {
                             lastTextSignature = signature
                             sendClearTranslations()
                         }
                     }
-                } catch (_: Exception) {
-                    if (!destroyed) updateNotification("Captura ativa. Falha ao processar este quadro; tentando novamente.")
+                } catch (error: Exception) {
+                    if (!destroyed) {
+                        val detail = error.localizedMessage?.take(90) ?: "falha ao processar"
+                        updateNotification("Falha na tradução: " + detail)
+                        sendStatus("Falha na tradução: " + detail)
+                    }
                 } finally {
                     bitmap?.recycle()
                     frame.close()
@@ -268,25 +279,26 @@ class ScreenCaptureService : Service() {
 
     private fun Image.toBitmap(): Bitmap {
         val plane = planes.firstOrNull() ?: error("Quadro sem plano de pixels")
+        require(width > 0 && height > 0) { "Dimensões inválidas da captura" }
         val pixelStride = plane.pixelStride
-        require(pixelStride > 0 && width > 0 && height > 0) { "Dimensões inválidas da captura" }
         val rowStride = plane.rowStride
-        val paddedWidth = (rowStride / pixelStride).coerceAtLeast(width)
-        val padded = Bitmap.createBitmap(paddedWidth, height, Bitmap.Config.ARGB_8888)
-        try {
-            val buffer: ByteBuffer = plane.buffer
-            buffer.rewind()
-            padded.copyPixelsFromBuffer(buffer)
-            if (paddedWidth == width) return padded
-            return try {
-                Bitmap.createBitmap(padded, 0, 0, width, height)
-            } finally {
-                padded.recycle()
+        require(pixelStride >= 4 && rowStride > 0) { "Formato de pixels não suportado" }
+        val buffer: ByteBuffer = plane.buffer
+        val pixels = IntArray(width * height)
+        val base = buffer.position()
+        for (y in 0 until height) {
+            val rowStart = base + y * rowStride
+            for (x in 0 until width) {
+                val offset = rowStart + x * pixelStride
+                if (offset + 3 >= buffer.limit()) continue
+                val red = buffer.get(offset).toInt() and 0xFF
+                val green = buffer.get(offset + 1).toInt() and 0xFF
+                val blue = buffer.get(offset + 2).toInt() and 0xFF
+                val alpha = buffer.get(offset + 3).toInt() and 0xFF
+                pixels[y * width + x] = android.graphics.Color.argb(alpha, red, green, blue)
             }
-        } catch (error: Exception) {
-            if (!padded.isRecycled) padded.recycle()
-            throw error
         }
+        return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
     }
 
     private fun startCaptureForeground() {
@@ -327,6 +339,12 @@ class ScreenCaptureService : Service() {
         sendBroadcast(Intent(ACTION_CLEAR_TRANSLATIONS).setPackage(packageName))
     }
 
+    private fun sendStatus(message: String) {
+        if (destroyed) return
+        sendBroadcast(Intent(ACTION_STATUS).setPackage(packageName).putExtra(EXTRA_STATUS_TEXT, message))
+        updateNotification(message)
+    }
+
     private fun releaseCapture() {
         sendClearTranslations()
         imageReader?.setOnImageAvailableListener(null, null)
@@ -361,6 +379,8 @@ class ScreenCaptureService : Service() {
         const val EXTRA_RESULT_DATA = "capture_result_data"
         const val EXTRA_LANGUAGE = "capture_language"
         const val ACTION_TRANSLATION = "com.art.translator.SCREEN_TRANSLATION"
+        const val ACTION_STATUS = "com.art.translator.SCREEN_STATUS"
+        const val EXTRA_STATUS_TEXT = "status_text"
         const val ACTION_CLEAR_TRANSLATIONS = "com.art.translator.CLEAR_SCREEN_TRANSLATIONS"
         const val ACTION_AUTO_MODE = "com.art.translator.SET_AUTOMATIC_MODE"
         const val EXTRA_AUTO_ENABLED = "automatic_enabled"
