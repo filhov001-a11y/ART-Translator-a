@@ -18,7 +18,7 @@ Na branch `feature/floating-overlay-reader` foi adicionada a base do botão flut
 - Serviço Android em primeiro plano com notificação persistente.
 - Botão flutuante arrastável e menu compacto.
 - Solicitação da permissão Android para sobrepor outros aplicativos.
-- Seleção de idioma no menu, salva para a próxima captura.
+- Seleção de idioma no menu (japonês, coreano, chinês e inglês), salva para a próxima captura.
 - Solicitação explícita de consentimento MediaProjection pelo Android.
 - Serviço separado de captura em primeiro plano, com notificação persistente e liberação dos recursos ao encerrar.
 
@@ -26,7 +26,7 @@ Na branch `feature/floating-overlay-reader` foi adicionada a base do botão flut
 
 ## Limitações desta versão
 
-A sobreposição atual é uma primeira composição geométrica: caixas com cor estimada cobrem as regiões OCR e exibem a tradução, mas não fazem inpainting nem recuperam com precisão o desenho/textura do balão. O posicionamento pode variar conforme barras do sistema, rotação, escala e layout do aplicativo de origem. A heurística de onomatopeias não é perfeita e pode preservar algumas falas curtas. O modo automático do menu pausa/retoma o processamento contínuo, e a escolha de idioma do menu é salva para a próxima captura. Também não há histórico de páginas.
+A sobreposição atual é uma primeira composição geométrica: caixas cobrem as regiões OCR e exibem a tradução. A cor de preenchimento é estimada pela mediana de amostras no perímetro da região. Ainda não há inpainting nem recuperação precisa do desenho/textura do balão. O posicionamento pode variar conforme barras do sistema, rotação, escala e layout do aplicativo de origem. A heurística de onomatopeias não é perfeita e pode preservar algumas falas curtas. O modo automático do menu pausa/retoma o processamento contínuo, e a escolha de idioma do menu é salva para a próxima captura. Também não há histórico de páginas.
 
 A primeira utilização de cada idioma pode exigir internet para baixar os modelos de OCR/tradução. A disponibilidade offline depende de os modelos já estarem baixados. Depois do download, os recursos do ML Kit podem funcionar localmente, conforme disponibilidade do modelo no aparelho.
 
