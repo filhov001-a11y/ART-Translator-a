@@ -66,3 +66,8 @@
 - O modo automático do menu agora pausa e retoma o processamento da captura; ao pausar, as traduções visíveis são removidas.
 - A escolha de idioma no menu flutuante é salva e reutilizada na próxima sessão de captura.
 - A captura também aceita inglês quando selecionado na tela principal.
+
+- O início da captura agora exige a permissão de sobreposição para evitar uma sessão sem camada visual.
+- O menu flutuante oferece inglês como idioma adicional e verifica falhas ao adicionar suas janelas.
+- As ações Configurações e Encerrar tradução agora abrem a tela principal e encerram a captura de fato.
+- A estimativa de cor do fundo usa amostras distribuídas pelo perímetro da caixa OCR e mediana por canal.
