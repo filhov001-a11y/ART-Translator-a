@@ -222,13 +222,20 @@ class FloatingTranslatorService : Service() {
             val top = ((sourceRect.top * scaleY - statusBarHeight) - (height - baseHeight) / 2f).toInt().coerceIn(
                 0, (metrics.heightPixels - height).coerceAtLeast(0)
             )
+            val backgroundColor = colors[index]
+            val luminance = (
+                Color.red(backgroundColor) * 299 +
+                    Color.green(backgroundColor) * 587 +
+                    Color.blue(backgroundColor) * 114
+                ) / 1000
+            val foregroundColor = if (luminance < 145) Color.WHITE else 0xFF171717.toInt()
             val view = TextView(this).apply {
                 text = translated
                 textSize = 13f
-                setTextColor(0xFF171717.toInt())
+                setTextColor(foregroundColor)
                 gravity = Gravity.CENTER
                 setPadding(4, 2, 4, 2)
-                setBackgroundColor(colors[index])
+                setBackgroundColor(backgroundColor)
                 maxLines = 5
                 setAutoSizeTextTypeUniformWithConfiguration(9, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
                 elevation = 20f
