@@ -62,3 +62,7 @@
 
 - A cor de fundo de cada região é estimada por amostragem de pixels ao redor da caixa OCR.
 - A camada de tradução é limpa quando o OCR deixa de encontrar texto ou quando a captura termina.
+
+- O modo automático do menu agora pausa e retoma o processamento da captura; ao pausar, as traduções visíveis são removidas.
+- A escolha de idioma no menu flutuante é salva e reutilizada na próxima sessão de captura.
+- A captura também aceita inglês quando selecionado na tela principal.
