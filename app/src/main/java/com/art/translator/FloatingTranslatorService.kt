@@ -34,7 +34,14 @@ class FloatingTranslatorService : Service() {
 
     private val translationReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action != ScreenCaptureService.ACTION_TRANSLATION) return
+            when (intent?.action) {
+                ScreenCaptureService.ACTION_CLEAR_TRANSLATIONS -> {
+                    clearTranslations()
+                    return
+                }
+                ScreenCaptureService.ACTION_TRANSLATION -> Unit
+                else -> return
+            }
             val texts = intent.getStringArrayListExtra(ScreenCaptureService.EXTRA_TRANSLATED_BLOCKS) ?: return
             val bounds = readBounds(intent) ?: return
             val colors = intent.getIntegerArrayListExtra(ScreenCaptureService.EXTRA_BLOCK_COLORS) ?: return
