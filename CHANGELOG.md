@@ -49,3 +49,13 @@
 - O idioma selecionado na tela principal é passado ao serviço de captura.
 - O resultado é emitido como broadcast interno e o serviço atualiza a notificação.
 - Ainda pendente: apresentar a tradução como camada sobre a tela, detectar regiões/balões, preservar onomatopeias e reconstruir o fundo.
+
+
+## 0.2.0-dev — primeira camada de tradução flutuante
+
+- O OCR agora envia blocos traduzidos e suas coordenadas de tela ao serviço flutuante.
+- O serviço flutuante desenha caixas de tradução sobre as regiões reconhecidas.
+- Adicionada limitação de frequência do OCR e deduplicação por conteúdo para reduzir trabalho repetido.
+- Adicionada heurística conservadora para manter possíveis onomatopeias curtas sem tradução.
+- A composição ainda usa fundo claro simples; reconstrução/inpainting dos balões e preservação perfeita da arte continuam pendentes.
+- A validação final depende do GitHub Actions e de teste em aparelho Android real.
