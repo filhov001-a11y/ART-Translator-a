@@ -22,13 +22,13 @@ Na branch `feature/floating-overlay-reader` foi adicionada a base do botão flut
 - Solicitação explícita de consentimento MediaProjection pelo Android.
 - Serviço separado de captura em primeiro plano, com notificação persistente e liberação dos recursos ao encerrar.
 
-**Ainda não é um tradutor sobreposto funcional.** A autorização MediaProjection e a estrutura inicial do serviço de captura foram adicionadas. Nesta etapa, os frames recebidos são descartados com segurança: OCR da tela, reconstrução do fundo e composição do texto traduzido ainda não foram integrados. O modo automático também é apenas um controle visual nesta etapa.
+**Ainda não é um tradutor sobreposto funcional.** A autorização MediaProjection e a estrutura inicial do serviço de captura foram adicionadas. O serviço agora encaminha os quadros capturados ao ML Kit para OCR em japonês, coreano ou chinês e solicita a tradução para português. O resultado é sinalizado internamente e o estado aparece na notificação; ainda não há renderização da tradução sobre os balões nem remoção do texto original. O modo automático também é apenas um controle visual nesta etapa.
 
 ## Limitações desta versão
 
 A tradução é exibida em cartões abaixo da imagem. O aplicativo **ainda não** apaga o texto original, redesenha os balões, nem insere a tradução dentro da imagem. Também não possui histórico de páginas.
 
-A primeira utilização de cada idioma pode exigir internet para baixar os modelos. Depois do download, os recursos do ML Kit podem funcionar localmente, conforme disponibilidade do modelo no aparelho.
+A primeira utilização de cada idioma pode exigir internet para baixar os modelos de OCR/tradução. A disponibilidade offline depende de os modelos já estarem baixados. Depois do download, os recursos do ML Kit podem funcionar localmente, conforme disponibilidade do modelo no aparelho.
 
 ## Requisitos
 
