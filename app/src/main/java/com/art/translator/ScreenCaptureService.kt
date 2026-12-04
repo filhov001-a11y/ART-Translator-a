@@ -17,6 +17,7 @@ import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
 import com.google.mlkit.nl.translate.DownloadConditions
 import com.google.mlkit.nl.translate.TranslateLanguage
 import com.google.mlkit.nl.translate.Translation
@@ -52,6 +53,8 @@ class ScreenCaptureService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val processing = AtomicBoolean(false)
     @Volatile private var destroyed = false
+    @Volatile private var lastFrameProcessedAt = 0L
+    @Volatile private var lastTextSignature = ""
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (projection != null) return START_NOT_STICKY
@@ -87,10 +90,13 @@ class ScreenCaptureService : Service() {
         imageReader?.setOnImageAvailableListener({ reader ->
             val frame = try { reader.acquireLatestImage() } catch (_: Exception) { null }
                 ?: return@setOnImageAvailableListener
-            if (destroyed || !processing.compareAndSet(false, true)) {
+            val now = SystemClock.elapsedRealtime()
+            if (destroyed || now - lastFrameProcessedAt < MIN_FRAME_INTERVAL_MS ||
+                !processing.compareAndSet(false, true)) {
                 frame.close()
                 return@setOnImageAvailableListener
             }
+            lastFrameProcessedAt = now
             serviceScope.launch {
                 var bitmap: Bitmap? = null
                 try {
@@ -98,7 +104,9 @@ class ScreenCaptureService : Service() {
                     val recognized = recognizer?.process(InputImage.fromBitmap(bitmap, 0))?.await()
                     val activeTranslator = translator ?: return@launch
                     val blocks = recognized?.textBlocks.orEmpty()
-                    if (blocks.isNotEmpty()) {
+                    val signature = blocks.joinToString("|") { it.text.trim() }
+                    if (blocks.isNotEmpty() && signature != lastTextSignature) {
+                        lastTextSignature = signature
                         activeTranslator.downloadModelIfNeeded(DownloadConditions.Builder().build()).await()
                         val translatedLines = ArrayList<String>()
                         val bounds = ArrayList<Rect>()
@@ -106,7 +114,7 @@ class ScreenCaptureService : Service() {
                             if (destroyed) break
                             val original = block.text.trim()
                             val box = block.boundingBox
-                            if (original.isBlank() || box == null) continue
+                            if (original.isBlank() || box == null || isLikelySoundEffect(original)) continue
                             val translated = runCatching { activeTranslator.translate(original).await() }
                                 .getOrNull().orEmpty().trim()
                             if (translated.isNotBlank()) {
@@ -158,6 +166,24 @@ class ScreenCaptureService : Service() {
         LANG_KOREAN -> TextRecognition.getClient(KoreanTextRecognizerOptions.Builder().build())
         LANG_CHINESE -> TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())
         else -> TextRecognition.getClient(JapaneseTextRecognizerOptions.Builder().build())
+    }
+
+    /**
+     * Conserva onomatopeias curtas e estilizadas. É uma heurística conservadora,
+     * não um classificador semântico: algumas exclamações curtas também podem ser mantidas.
+     */
+    private fun isLikelySoundEffect(text: String): Boolean {
+        val compact = text.replace(" ", "")
+        if (compact.length <= 1) return true
+        return when (selectedLanguage) {
+            LANG_JAPANESE ->
+                compact.length <= 7 && compact.matches(Regex("^[ァ-ヺぁ-ゖーッ・…！？!?]+$"))
+            LANG_KOREAN ->
+                compact.length <= 3 && compact.matches(Regex("^[가-힣]+$"))
+            LANG_CHINESE ->
+                compact.length <= 2 && compact.matches(Regex("^[一-鿿]+$"))
+            else -> compact.length <= 5 && compact.matches(Regex("^[A-Z!?]+$"))
+        }
     }
 
     private fun translateCode(language: String): String = when (language) {
@@ -256,5 +282,6 @@ class ScreenCaptureService : Service() {
         const val LANG_KOREAN = "ko"
         const val LANG_CHINESE = "zh"
         private const val NOTIFICATION_ID = 7311
+        private const val MIN_FRAME_INTERVAL_MS = 900L
     }
 }
