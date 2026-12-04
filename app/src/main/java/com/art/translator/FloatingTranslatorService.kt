@@ -131,9 +131,18 @@ class FloatingTranslatorService : Service() {
             setPadding(18, 14, 18, 14)
         }
         val positionPrefs = getSharedPreferences(POSITION_PREFERENCES, MODE_PRIVATE)
+        val display = resources.displayMetrics
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(display.widthPixels, View.MeasureSpec.AT_MOST),
+            View.MeasureSpec.makeMeasureSpec(display.heightPixels, View.MeasureSpec.AT_MOST)
+        )
         val params = overlayParams(WRAP_CONTENT, WRAP_CONTENT).apply {
-            x = positionPrefs.getInt(POSITION_X, 24).coerceAtLeast(0)
-            y = positionPrefs.getInt(POSITION_Y, 260).coerceAtLeast(0)
+            x = positionPrefs.getInt(POSITION_X, 24).coerceIn(
+                0, (display.widthPixels - view.measuredWidth).coerceAtLeast(0)
+            )
+            y = positionPrefs.getInt(POSITION_Y, 260).coerceIn(
+                0, (display.heightPixels - view.measuredHeight).coerceAtLeast(0)
+            )
         }
         var downX = 0
         var downY = 0
