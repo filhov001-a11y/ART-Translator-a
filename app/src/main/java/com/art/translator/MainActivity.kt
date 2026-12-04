@@ -47,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.google.mlkit.nl.translate.DownloadConditions
@@ -81,6 +82,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun ArtTranslatorApp() {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var selectedUri by remember { mutableStateOf<Uri?>(null) }
     var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -98,7 +100,7 @@ private fun ArtTranslatorApp() {
             scope.launch {
                 previewBitmap = try {
                     withContext(Dispatchers.IO) {
-                        ArtTranslatorAppContextHolder.context?.contentResolver?.openInputStream(uri)
+                        context.contentResolver?.openInputStream(uri)
                             ?.use { BitmapFactory.decodeStream(it) }
                     }
                 } catch (_: Exception) { null }
@@ -164,8 +166,6 @@ private fun ArtTranslatorApp() {
                                 originalText = ""
                                 translatedText = ""
                                 try {
-                                    val context = ArtTranslatorAppContextHolder.context
-                                        ?: error("Contexto Android indisponível.")
                                     val image = InputImage.fromFilePath(context, uri)
                                     val recognizer = createRecognizer(language)
                                     val extracted = try {
@@ -238,7 +238,3 @@ private fun createRecognizer(language: SourceLanguage): TextRecognizer = when (l
     SourceLanguage.ENGLISH -> TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
 }
 
-/** Supplies the application context to the Compose screen without retaining an Activity. */
-private object ArtTranslatorAppContextHolder {
-    var context: android.content.Context? = null
-}
