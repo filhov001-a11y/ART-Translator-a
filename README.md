@@ -22,11 +22,11 @@ Na branch `feature/floating-overlay-reader` foi adicionada a base do botão flut
 - Solicitação explícita de consentimento MediaProjection pelo Android.
 - Serviço separado de captura em primeiro plano, com notificação persistente e liberação dos recursos ao encerrar.
 
-**Ainda não é um tradutor sobreposto funcional.** A autorização MediaProjection e a estrutura inicial do serviço de captura foram adicionadas. O serviço agora encaminha os quadros capturados ao ML Kit para OCR em japonês, coreano ou chinês e solicita a tradução para português. O resultado é sinalizado internamente e o estado aparece na notificação; ainda não há renderização da tradução sobre os balões nem remoção do texto original. O modo automático também é apenas um controle visual nesta etapa.
+**Sobreposição experimental implementada na branch de desenvolvimento.** O serviço de captura encaminha os quadros ao ML Kit, reconhece blocos em japonês, coreano ou chinês, traduz cada bloco para português e envia texto + coordenadas ao serviço flutuante. O serviço desenha caixas claras nas regiões reconhecidas, com o texto traduzido por cima. O processamento limita a frequência dos quadros e evita repetir a tradução quando o texto permanece igual. Há uma heurística para preservar possíveis onomatopeias curtas.
 
 ## Limitações desta versão
 
-A tradução é exibida em cartões abaixo da imagem. O aplicativo **ainda não** apaga o texto original, redesenha os balões, nem insere a tradução dentro da imagem. Também não possui histórico de páginas.
+A sobreposição atual é uma primeira composição geométrica: caixas claras cobrem as regiões OCR e exibem a tradução, mas não fazem inpainting nem recuperam o desenho/textura do balão. O posicionamento pode variar conforme barras do sistema, rotação, escala e layout do aplicativo de origem. A heurística de onomatopeias não é perfeita e pode preservar algumas falas curtas. O modo automático do menu ainda não altera o comportamento da captura. Também não há histórico de páginas.
 
 A primeira utilização de cada idioma pode exigir internet para baixar os modelos de OCR/tradução. A disponibilidade offline depende de os modelos já estarem baixados. Depois do download, os recursos do ML Kit podem funcionar localmente, conforme disponibilidade do modelo no aparelho.
 
@@ -61,4 +61,4 @@ A seleção de imagem é feita pelo seletor de arquivos do Android. O OCR é pro
 
 ## Estado de validação
 
-O código foi enviado ao repositório. A compilação real depende da execução do GitHub Actions; não considere o APK pronto até o workflow terminar com sucesso e o artefato aparecer na execução.
+O código foi enviado ao repositório. O workflow GitHub Actions é iniciado automaticamente a cada push nesta branch. Não considere o APK pronto até a execução terminar com sucesso e o artefato aparecer. Ainda é necessário validar o posicionamento e a legibilidade em um aparelho Android real; não há teste físico confirmado.
