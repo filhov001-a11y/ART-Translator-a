@@ -4,9 +4,14 @@ import android.app.Service
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.os.Build
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.Rect
+import android.os.Build
 import android.os.IBinder
 import android.view.Gravity
 import android.view.MotionEvent
@@ -21,16 +26,44 @@ class FloatingTranslatorService : Service() {
     private var bubble: TextView? = null
     private var menu: LinearLayout? = null
     private var menuParams: WindowManager.LayoutParams? = null
+    private val translationViews = mutableListOf<View>()
+    private var receiverRegistered = false
     private var automatic = false
     private var languageIndex = 0
     private val languages = listOf("Japonês", "Coreano", "Chinês")
+
+    private val translationReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != ScreenCaptureService.ACTION_TRANSLATION) return
+            val texts = intent.getStringArrayListExtra(ScreenCaptureService.EXTRA_TRANSLATED_BLOCKS) ?: return
+            val bounds = readBounds(intent) ?: return
+            val frameWidth = intent.getIntExtra(ScreenCaptureService.EXTRA_FRAME_WIDTH, 0)
+            val frameHeight = intent.getIntExtra(ScreenCaptureService.EXTRA_FRAME_HEIGHT, 0)
+            if (frameWidth <= 0 || frameHeight <= 0) return
+            showTranslations(texts, bounds, frameWidth, frameHeight)
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
         startAsForeground()
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        registerTranslationReceiver()
         showBubble()
     }
+
+    private fun registerTranslationReceiver() {
+        val filter = IntentFilter(ScreenCaptureService.ACTION_TRANSLATION)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(translationReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        else @Suppress("DEPRECATION") registerReceiver(translationReceiver, filter)
+        receiverRegistered = true
+    }
+
+    @Suppress("DEPRECATION")
+    private fun readBounds(intent: Intent): ArrayList<Rect>? =
+        if (Build.VERSION.SDK_INT >= 33) intent.getParcelableArrayListExtra(
+            ScreenCaptureService.EXTRA_BLOCK_BOUNDS, Rect::class.java
+        ) else intent.getParcelableArrayListExtra(ScreenCaptureService.EXTRA_BLOCK_BOUNDS)
 
     private fun startAsForeground() {
         val channelId = "art_translator_overlay"
@@ -49,7 +82,7 @@ class FloatingTranslatorService : Service() {
         val notification = builder
             .setSmallIcon(android.R.drawable.ic_menu_search)
             .setContentTitle("ART Translator ativo")
-            .setContentText("O botão flutuante está disponível sobre o leitor.")
+            .setContentText("O botão flutuante e as traduções estão disponíveis.")
             .setOngoing(true)
             .build()
         startForeground(7310, notification)
@@ -68,7 +101,7 @@ class FloatingTranslatorService : Service() {
         val view = TextView(this).apply {
             text = "文A"
             textSize = 19f
-            setTextColor(0xFFFFFFFF.toInt())
+            setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
             setBackgroundColor(0xFF6842D9.toInt())
             elevation = 12f
@@ -91,7 +124,8 @@ class FloatingTranslatorService : Service() {
                     val dy = event.rawY.toInt() - downY
                     if (kotlin.math.abs(dx) + kotlin.math.abs(dy) > 8) dragged = true
                     params.x = startX + dx; params.y = startY + dy
-                    windowManager.updateViewLayout(view, params); true
+                    runCatching { windowManager.updateViewLayout(view, params) }
+                    true
                 }
                 MotionEvent.ACTION_UP -> {
                     if (!dragged) toggleMenu()
@@ -115,12 +149,10 @@ class FloatingTranslatorService : Service() {
             setBackgroundColor(0xF0181723.toInt())
             elevation = 18f
         }
-        val title = label("ART Translator     •     Menu")
-        panel.addView(title)
+        panel.addView(label("ART Translator     •     Menu"))
         panel.addView(action("Traduzir tela") {
-            val launchIntent = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            startActivity(launchIntent)
-            Toast.makeText(this, "Na tela do ART Translator, toque em Autorizar captura da tela.", Toast.LENGTH_LONG).show()
+            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            Toast.makeText(this, "Autorize a captura da tela para iniciar a tradução.", Toast.LENGTH_LONG).show()
         })
         panel.addView(action(if (automatic) "Automático: ligado" else "Automático: desligado") {
             automatic = !automatic
@@ -132,18 +164,70 @@ class FloatingTranslatorService : Service() {
             removeMenu()
             toggleMenu()
         })
+        panel.addView(action("Limpar traduções") { clearTranslations() })
         panel.addView(action("Configurações") {
-            Toast.makeText(this, "Configurações avançadas serão adicionadas na próxima etapa.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "As configurações avançadas serão adicionadas depois.", Toast.LENGTH_SHORT).show()
         })
         panel.addView(action("Fechar menu") { removeMenu() })
         val params = overlayParams(300, WRAP_CONTENT).apply {
             x = 32; y = 340
-            flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+            flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
         }
         menu = panel
         menuParams = params
         windowManager.addView(panel, params)
+    }
+
+    /**
+     * Desenha caixas claras sobre as regiões OCR e texto traduzido por cima.
+     * É uma primeira composição geométrica: não reconstrói texturas/desenhos do fundo.
+     */
+    private fun showTranslations(texts: ArrayList<String>, bounds: ArrayList<Rect>, frameWidth: Int, frameHeight: Int) {
+        clearTranslations()
+        val metrics = resources.displayMetrics
+        val scaleX = metrics.widthPixels.toFloat() / frameWidth.toFloat()
+        val scaleY = metrics.heightPixels.toFloat() / frameHeight.toFloat()
+        val statusBarHeight = runCatching {
+            val id = resources.getIdentifier("status_bar_height", "dimen", "android")
+            if (id > 0) resources.getDimensionPixelSize(id) else 0
+        }.getOrDefault(0)
+
+        texts.zip(bounds).take(MAX_OVERLAYS).forEach { (translated, sourceRect) ->
+            val left = (sourceRect.left * scaleX).toInt().coerceAtLeast(0)
+            val top = (sourceRect.top * scaleY - statusBarHeight).toInt().coerceAtLeast(0)
+            val width = (sourceRect.width() * scaleX).toInt().coerceIn(MIN_TEXT_WIDTH, metrics.widthPixels)
+            val height = (sourceRect.height() * scaleY).toInt().coerceIn(MIN_TEXT_HEIGHT, metrics.heightPixels)
+            val view = TextView(this).apply {
+                text = translated
+                textSize = 13f
+                setTextColor(0xFF171717.toInt())
+                gravity = Gravity.CENTER
+                setPadding(4, 2, 4, 2)
+                setBackgroundColor(0xF5FFFFFF.toInt())
+                maxLines = 5
+                elevation = 20f
+            }
+            val params = WindowManager.LayoutParams(
+                width, height, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                gravity = Gravity.TOP or Gravity.START
+                x = left.coerceAtMost((metrics.widthPixels - width).coerceAtLeast(0))
+                y = top.coerceAtMost((metrics.heightPixels - height).coerceAtLeast(0))
+            }
+            runCatching {
+                windowManager.addView(view, params)
+                translationViews.add(view)
+            }
+        }
+    }
+
+    private fun clearTranslations() {
+        translationViews.forEach { view -> runCatching { windowManager.removeView(view) } }
+        translationViews.clear()
     }
 
     private fun label(value: String) = TextView(this).apply {
@@ -152,17 +236,20 @@ class FloatingTranslatorService : Service() {
     }
 
     private fun action(value: String, click: () -> Unit) = TextView(this).apply {
-        text = value; textSize = 16f; setTextColor(0xFFFFFFFF.toInt())
+        text = value; textSize = 16f; setTextColor(Color.WHITE)
         setPadding(12, 16, 12, 16)
         setOnClickListener { click() }
     }
 
     private fun removeMenu() {
         menu?.let { runCatching { windowManager.removeView(it) } }
-        menu = null; menuParams = null
+        menu = null
+        menuParams = null
     }
 
     override fun onDestroy() {
+        if (receiverRegistered) runCatching { unregisterReceiver(translationReceiver) }
+        clearTranslations()
         removeMenu()
         bubble?.let { runCatching { windowManager.removeView(it) } }
         bubble = null
@@ -173,5 +260,8 @@ class FloatingTranslatorService : Service() {
 
     companion object {
         private const val WRAP_CONTENT = WindowManager.LayoutParams.WRAP_CONTENT
+        private const val MAX_OVERLAYS = 35
+        private const val MIN_TEXT_WIDTH = 48
+        private const val MIN_TEXT_HEIGHT = 28
     }
 }
