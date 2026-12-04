@@ -65,7 +65,10 @@ class ScreenCaptureService : Service() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action != ACTION_AUTO_MODE) return
             automaticProcessing = intent.getBooleanExtra(EXTRA_AUTO_ENABLED, true)
-            if (!automaticProcessing) sendClearTranslations()
+            if (!automaticProcessing) {
+                lastTextSignature = ""
+                sendClearTranslations()
+            }
         }
     }
 
