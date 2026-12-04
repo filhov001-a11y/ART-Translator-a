@@ -28,9 +28,10 @@ class FloatingTranslatorService : Service() {
     private var menuParams: WindowManager.LayoutParams? = null
     private val translationViews = mutableListOf<View>()
     private var receiverRegistered = false
-    private var automatic = false
+    private var automatic = true
     private var languageIndex = 0
     private val languages = listOf("Japonês", "Coreano", "Chinês")
+    private val languageCodes = listOf("ja", "ko", "zh")
 
     private val translationReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -55,6 +56,10 @@ class FloatingTranslatorService : Service() {
     override fun onCreate() {
         super.onCreate()
         startAsForeground()
+        val preferences = getSharedPreferences(ScreenCaptureService.PREFERENCES_NAME, MODE_PRIVATE)
+        automatic = preferences.getBoolean(ScreenCaptureService.PREFERENCE_AUTOMATIC, true)
+        languageIndex = preferences.getString(ScreenCaptureService.PREFERENCE_LANGUAGE, "ja")
+            ?.let { languageCodes.indexOf(it).takeIf { index -> index >= 0 } } ?: 0
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         registerTranslationReceiver()
         showBubble()
@@ -166,11 +171,19 @@ class FloatingTranslatorService : Service() {
         })
         panel.addView(action(if (automatic) "Automático: ligado" else "Automático: desligado") {
             automatic = !automatic
+            getSharedPreferences(ScreenCaptureService.PREFERENCES_NAME, MODE_PRIVATE).edit()
+                .putBoolean(ScreenCaptureService.PREFERENCE_AUTOMATIC, automatic).apply()
+            sendBroadcast(Intent(ScreenCaptureService.ACTION_AUTO_MODE).setPackage(packageName)
+                .putExtra(ScreenCaptureService.EXTRA_AUTO_ENABLED, automatic))
+            if (!automatic) clearTranslations()
             removeMenu()
             toggleMenu()
         })
         panel.addView(action("Idioma: ${languages[languageIndex]}") {
             languageIndex = (languageIndex + 1) % languages.size
+            getSharedPreferences(ScreenCaptureService.PREFERENCES_NAME, MODE_PRIVATE).edit()
+                .putString(ScreenCaptureService.PREFERENCE_LANGUAGE, languageCodes[languageIndex]).apply()
+            Toast.makeText(this, "Idioma definido: ${languages[languageIndex]}", Toast.LENGTH_SHORT).show()
             removeMenu()
             toggleMenu()
         })
