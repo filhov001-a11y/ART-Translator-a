@@ -10,6 +10,9 @@ android {
 
     defaultConfig {
         applicationId = "com.art.translator"
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
         minSdk = 26
         targetSdk = 35
         versionCode = 2
