@@ -1,6 +1,10 @@
 package com.art.translator
 
 import android.app.Service
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.os.Build
 import android.content.Intent
 import android.graphics.PixelFormat
 import android.os.IBinder
@@ -23,8 +27,32 @@ class FloatingTranslatorService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        startAsForeground()
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         showBubble()
+    }
+
+    private fun startAsForeground() {
+        val channelId = "art_translator_overlay"
+        val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            manager.createNotificationChannel(
+                NotificationChannel(channelId, "ART Translator", NotificationManager.IMPORTANCE_LOW)
+            )
+        }
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(this, channelId)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(this)
+        }
+        val notification = builder
+            .setSmallIcon(android.R.drawable.ic_menu_search)
+            .setContentTitle("ART Translator ativo")
+            .setContentText("O botão flutuante está disponível sobre o leitor.")
+            .setOngoing(true)
+            .build()
+        startForeground(7310, notification)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
