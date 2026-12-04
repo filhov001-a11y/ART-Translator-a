@@ -118,7 +118,9 @@ class FloatingTranslatorService : Service() {
         val title = label("ART Translator     •     Menu")
         panel.addView(title)
         panel.addView(action("Traduzir tela") {
-            Toast.makeText(this, "Captura e tradução da tela serão ativadas na próxima etapa.", Toast.LENGTH_LONG).show()
+            val launchIntent = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(launchIntent)
+            Toast.makeText(this, "Na tela do ART Translator, toque em Autorizar captura da tela.", Toast.LENGTH_LONG).show()
         })
         panel.addView(action(if (automatic) "Automático: ligado" else "Automático: desligado") {
             automatic = !automatic
