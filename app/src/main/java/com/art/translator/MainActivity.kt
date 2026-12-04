@@ -1,0 +1,244 @@
+package com.art.translator
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.google.mlkit.nl.translate.DownloadConditions
+import com.google.mlkit.nl.translate.Translation
+import com.google.mlkit.nl.translate.TranslatorOptions
+import com.google.mlkit.nl.translate.TranslateLanguage
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.TextRecognizer
+import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
+import com.google.mlkit.vision.text.japanese.JapaneseTextRecognizerOptions
+import com.google.mlkit.vision.text.korean.KoreanTextRecognizerOptions
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
+
+private enum class SourceLanguage(val label: String, val mlKitCode: String) {
+    JAPANESE("Japonês", TranslateLanguage.JAPANESE),
+    KOREAN("Coreano", TranslateLanguage.KOREAN),
+    CHINESE("Chinês", TranslateLanguage.CHINESE),
+    ENGLISH("Inglês", TranslateLanguage.ENGLISH)
+}
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { ArtTranslatorApp() }
+    }
+}
+
+@Composable
+private fun ArtTranslatorApp() {
+    val scope = rememberCoroutineScope()
+    var selectedUri by remember { mutableStateOf<Uri?>(null) }
+    var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var language by remember { mutableStateOf(SourceLanguage.JAPANESE) }
+    var originalText by remember { mutableStateOf("") }
+    var translatedText by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("Escolha uma imagem de mangá para começar.") }
+    var busy by remember { mutableStateOf(false) }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        selectedUri = uri
+        originalText = ""
+        translatedText = ""
+        if (uri != null) {
+            scope.launch {
+                previewBitmap = try {
+                    withContext(Dispatchers.IO) {
+                        ArtTranslatorAppContextHolder.context?.contentResolver?.openInputStream(uri)
+                            ?.use { BitmapFactory.decodeStream(it) }
+                    }
+                } catch (_: Exception) { null }
+                status = if (previewBitmap != null) "Imagem carregada. Toque em Extrair e traduzir." else
+                    "Não foi possível abrir esta imagem."
+            }
+        }
+    }
+
+    MaterialTheme(colorScheme = darkColorScheme(
+        primary = Color(0xFFB69CFF),
+        secondary = Color(0xFF8E70D8),
+        background = Color(0xFF101018),
+        surface = Color(0xFF1B1A27)
+    )) {
+        Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF101018)) {
+            Column(
+                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text("ART Translator", style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold, color = Color(0xFFD8CCFF))
+                Text("Leitor de texto de mangás • tradução para português",
+                    color = Color(0xFFB8B4C8), style = MaterialTheme.typography.bodyMedium)
+
+                OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color(0xFF1B1A27))) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("IDIOMA ORIGINAL", color = Color(0xFFB69CFF), fontWeight = FontWeight.Bold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            SourceLanguage.entries.forEach { option ->
+                                if (language == option) {
+                                    Button(onClick = { language = option }, modifier = Modifier.weight(1f)) {
+                                        Text(option.label)
+                                    }
+                                } else {
+                                    OutlinedButton(onClick = { language = option }, modifier = Modifier.weight(1f)) {
+                                        Text(option.label)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                OutlinedButton(onClick = { picker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
+                    androidx.compose.material3.Icon(Icons.Default.Image, contentDescription = null)
+                    Text("  Escolher imagem da galeria")
+                }
+
+                previewBitmap?.let { bitmap ->
+                    Image(bitmap.asImageBitmap(), contentDescription = "Imagem selecionada",
+                        modifier = Modifier.fillMaxWidth().height(260.dp))
+                }
+
+                Button(
+                    onClick = {
+                        val uri = selectedUri
+                        if (uri == null) {
+                            status = "Primeiro escolha uma imagem."
+                        } else {
+                            scope.launch {
+                                busy = true
+                                originalText = ""
+                                translatedText = ""
+                                try {
+                                    val context = ArtTranslatorAppContextHolder.context
+                                        ?: error("Contexto Android indisponível.")
+                                    val image = InputImage.fromFilePath(context, uri)
+                                    val recognizer = createRecognizer(language)
+                                    val extracted = try {
+                                        recognizer.process(image).await().text
+                                    } finally {
+                                        recognizer.close()
+                                    }
+                                    if (extracted.isBlank()) {
+                                        status = "Nenhum texto foi encontrado. Tente outra imagem."
+                                    } else {
+                                        originalText = extracted
+                                        status = "Baixando o modelo de tradução, se necessário..."
+                                        val translator = Translation.getClient(
+                                            TranslatorOptions.Builder()
+                                                .setSourceLanguage(language.mlKitCode)
+                                                .setTargetLanguage(TranslateLanguage.PORTUGUESE)
+                                                .build()
+                                        )
+                                        try {
+                                            translator.downloadModelIfNeeded(DownloadConditions.Builder().build()).await()
+                                            translatedText = translator.translate(extracted).await()
+                                            status = "Tradução concluída."
+                                        } finally {
+                                            translator.close()
+                                        }
+                                    }
+                                } catch (e: Exception) {
+                                    status = "Erro: ${e.localizedMessage ?: "não foi possível processar a imagem"}"
+                                } finally {
+                                    busy = false
+                                }
+                            }
+                        }
+                    },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    else androidx.compose.material3.Icon(Icons.Default.Translate, contentDescription = null)
+                    Text(if (busy) "  Processando..." else "  Extrair e traduzir")
+                }
+
+                Text(status, color = Color(0xFFC7BDE5), style = MaterialTheme.typography.bodySmall)
+
+                if (originalText.isNotBlank()) ResultCard("TEXTO ORIGINAL", originalText)
+                if (translatedText.isNotBlank()) ResultCard("TRADUÇÃO EM PORTUGUÊS", translatedText)
+
+                Spacer(Modifier.height(10.dp))
+                Text("A tradução aparece abaixo da imagem. Esta versão ainda não substitui o texto dentro dos balões.",
+                    color = Color(0xFF8F8A9F), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResultCard(title: String, text: String) {
+    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF211F30))) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, color = Color(0xFFB69CFF), fontWeight = FontWeight.Bold)
+            Text(text, color = Color(0xFFF1EFF8), style = MaterialTheme.typography.bodyLarge)
+        }
+    }
+}
+
+private fun createRecognizer(language: SourceLanguage): TextRecognizer = when (language) {
+    SourceLanguage.JAPANESE -> TextRecognition.getClient(JapaneseTextRecognizerOptions.Builder().build())
+    SourceLanguage.KOREAN -> TextRecognition.getClient(KoreanTextRecognizerOptions.Builder().build())
+    SourceLanguage.CHINESE -> TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())
+    SourceLanguage.ENGLISH -> TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+}
+
+/** Supplies the application context to the Compose screen without retaining an Activity. */
+private object ArtTranslatorAppContextHolder {
+    var context: android.content.Context? = null
+}
