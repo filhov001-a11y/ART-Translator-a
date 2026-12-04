@@ -16,7 +16,7 @@ Aplicativo Android para traduzir texto de mangás e conteúdo exibido na tela pa
 
 Na branch `feature/floating-overlay-reader` foi adicionada a base do botão flutuante:
 - Serviço Android em primeiro plano com notificação persistente.
-- Botão flutuante arrastável e menu compacto.
+- Botão flutuante arrastável, com posição salva entre sessões, e menu compacto.
 - Solicitação da permissão Android para sobrepor outros aplicativos.
 - Seleção de idioma no menu (japonês, coreano, chinês e inglês), salva para a próxima captura.
 - Solicitação explícita de consentimento MediaProjection pelo Android.
