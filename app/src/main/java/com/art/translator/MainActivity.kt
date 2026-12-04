@@ -96,8 +96,22 @@ private fun ArtTranslatorApp() {
                 putExtra(ScreenCaptureService.EXTRA_LANGUAGE, when (language) {
                     SourceLanguage.KOREAN -> ScreenCaptureService.LANG_KOREAN
                     SourceLanguage.CHINESE -> ScreenCaptureService.LANG_CHINESE
+                    SourceLanguage.ENGLISH -> ScreenCaptureService.LANG_ENGLISH
                     else -> ScreenCaptureService.LANG_JAPANESE
                 })
+            }
+            if (Settings.canDrawOverlays(context)) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(Intent(context, FloatingTranslatorService::class.java))
+                } else {
+                    context.startService(Intent(context, FloatingTranslatorService::class.java))
+                }
+            } else {
+                android.widget.Toast.makeText(
+                    context,
+                    "Ative 'Sobrepor a outros apps' para visualizar as traduções na tela.",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(captureIntent)
             else context.startService(captureIntent)
