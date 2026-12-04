@@ -1,8 +1,8 @@
 # ART Translator
 
-Aplicativo Android para extrair texto de imagens de mangá e traduzi-lo para português.
+Aplicativo Android para traduzir texto de mangás e conteúdo exibido na tela para português.
 
-## Versão 0.1.0
+## Versão em desenvolvimento 0.2.0-dev
 
 - Kotlin + Jetpack Compose.
 - Seleção de imagem pela galeria do Android.
@@ -26,7 +26,7 @@ Na branch `feature/floating-overlay-reader` foi adicionada a base do botão flut
 
 ## Limitações desta versão
 
-A sobreposição atual é uma primeira composição geométrica: caixas com cor estimada cobrem as regiões OCR e exibem a tradução, mas não fazem inpainting nem recuperam com precisão o desenho/textura do balão. O posicionamento pode variar conforme barras do sistema, rotação, escala e layout do aplicativo de origem. A heurística de onomatopeias não é perfeita e pode preservar algumas falas curtas. O modo automático do menu ainda não altera o comportamento da captura. Também não há histórico de páginas.
+A sobreposição atual é uma primeira composição geométrica: caixas com cor estimada cobrem as regiões OCR e exibem a tradução, mas não fazem inpainting nem recuperam com precisão o desenho/textura do balão. O posicionamento pode variar conforme barras do sistema, rotação, escala e layout do aplicativo de origem. A heurística de onomatopeias não é perfeita e pode preservar algumas falas curtas. O modo automático do menu pausa/retoma o processamento contínuo, e a escolha de idioma do menu é salva para a próxima captura. Também não há histórico de páginas.
 
 A primeira utilização de cada idioma pode exigir internet para baixar os modelos de OCR/tradução. A disponibilidade offline depende de os modelos já estarem baixados. Depois do download, os recursos do ML Kit podem funcionar localmente, conforme disponibilidade do modelo no aparelho.
 
